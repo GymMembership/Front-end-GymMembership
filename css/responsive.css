@@ -128,9 +128,12 @@
       .home-lower { margin-top: 13px; gap: 13px; }
       .section-heading h2 { font-size: 18px; }
       .calendar-card, .day-panel { padding: 14px; }
+      .day-panel { position: static; }
       .calendar-grid { gap: 3px; }
       .calendar-day { min-height: 57px; padding: 4px; border-radius: 7px; }
       .calendar-event { font-size: 0; height: 5px; padding: 0; border-radius: 99px; }
+      .calendar-event.is-booked { display: block; height: 5px; padding: 0; border: 0; background: var(--success-text); }
+      .calendar-event-name, .calendar-event-booked { display: none; }
       .calendar-dots { gap: 2px; }
       .calendar-weekday { font-size: 8px; }
       .calendar-toolbar h3 { font-size: 13px; }
@@ -164,6 +167,7 @@
       .quick-grid { grid-template-columns: repeat(4, 1fr); }
       .home-lower { grid-template-columns: 1fr 1fr; }
       .calendar-layout { grid-template-columns: 1fr; }
+      .day-panel { position: static; }
       .membership-grid, .payment-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
       .admin-dashboard-grid { grid-template-columns: minmax(0,1fr); }
       .admin-kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
@@ -315,4 +319,11 @@
   .upcoming-class-meta { grid-template-columns: minmax(0, 1fr); }
   .upcoming-class-meta > span:nth-child(3) { grid-column: auto; }
   .upcoming-class-footer { align-items: flex-start; flex-direction: column; }
+}
+
+@media (max-width: 767px) {
+  .class-filters { align-items: stretch; }
+  .category-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .category-filter { padding-inline: 6px; font-size: 8px; }
+  .trainer-filter-label { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
 }

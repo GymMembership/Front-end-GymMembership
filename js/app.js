@@ -34,7 +34,7 @@
           { id:"membership", title:"Membership active", body:"Your Performance Plus membership is active. Enjoy unlimited classes and full gym access.", time:"Dec 12 · 10:15 AM", unread:true },
           { id:"new-yoga", title:"New class added", body:"We added an extra Sunrise Flow session to this week's schedule.", time:"Dec 10 · 2:00 PM", unread:false }
         ],
-        bookings: [], payments: [
+        bookings: [], waitlists: [], payments: [
           { id:"GP-10482", date:"Dec 01, 2026", method:"KHQR", amount:"$49.00", status:"Paid" },
           { id:"GP-09734", date:"Nov 01, 2026", method:"Card", amount:"$49.00", status:"Paid" },
           { id:"GP-08921", date:"Oct 18, 2026", method:"Gym Desk", amount:"$49.00", status:"Paid" }
@@ -59,6 +59,9 @@
         memberName: booking.memberName || state.member.name || "GymCare Member",
         status: booking.status === "checked-in" ? "checked-in" : "booked"
       }));
+      state.waitlists = Array.isArray(state.waitlists)
+        ? state.waitlists.filter(item => item && typeof item.classId === "string" && typeof item.date === "string")
+        : [];
       state.registeredUsers = Array.isArray(state.registeredUsers) ? state.registeredUsers : [];
       // A saved browser state is not proof of an authenticated session.
       state.authenticated = false;
@@ -96,12 +99,12 @@
       function qrMarkup(count) { return Array.from({length:count}, (_,i) => `<i aria-hidden="true"></i>`).join(""); }
 
       const classCatalog = [
-        { id:"strength", name:"Strength & Conditioning", type:"strength", time:"6:30 PM", duration:"50 min", coach:"Jamie", studio:"Studio A", seats:8, capacity:18, description:"Build strength and move with confidence in this full-body session." },
-        { id:"yoga", name:"Sunrise Flow Yoga", type:"yoga", time:"7:00 AM", duration:"45 min", coach:"Maya", studio:"Mindful Studio", seats:5, capacity:16, description:"A grounding flow to stretch, breathe and start your day." },
-        { id:"cycle", name:"Power Cycle", type:"cycle", time:"12:15 PM", duration:"45 min", coach:"Dara", studio:"Cycle Room", seats:4, capacity:20, description:"Ride to the rhythm in this energizing indoor cycling class." },
-        { id:"hiit", name:"HIIT Express", type:"hiit", time:"5:30 PM", duration:"30 min", coach:"Chris", studio:"Studio B", seats:2, capacity:14, description:"Short, focused intervals for a high-energy workout." },
-        { id:"yoga-evening", name:"Evening Restore", type:"yoga", time:"6:00 PM", duration:"50 min", coach:"Maya", studio:"Mindful Studio", seats:7, capacity:16, description:"Gentle mobility and restorative poses to wind down." },
-        { id:"strength-am", name:"Functional Strength", type:"strength", time:"8:00 AM", duration:"45 min", coach:"Jamie", studio:"Studio A", seats:6, capacity:18, description:"Move better with practical strength and balance training." }
+        { id:"strength", name:"Strength & Conditioning", type:"strength", category:"strength", difficulty:"All Levels", time:"6:30 PM", duration:"50 min", coach:"Jamie", studio:"Studio A", seats:8, capacity:18, description:"Build strength and move with confidence in this full-body session." },
+        { id:"yoga", name:"Sunrise Flow Yoga", type:"yoga", category:"sunrise", difficulty:"Beginner", time:"7:00 AM", duration:"45 min", coach:"Maya", studio:"Mindful Studio", seats:5, capacity:16, description:"A grounding flow to stretch, breathe and start your day." },
+        { id:"cycle", name:"Power Cycle", type:"cycle", category:"power", difficulty:"Intense", time:"12:15 PM", duration:"45 min", coach:"Dara", studio:"Cycle Room", seats:4, capacity:20, description:"Ride to the rhythm in this energizing indoor cycling class." },
+        { id:"hiit", name:"HIIT Express", type:"hiit", category:"hiit", difficulty:"Intense", time:"5:30 PM", duration:"30 min", coach:"Chris", studio:"Studio B", seats:14, capacity:14, description:"Short, focused intervals for a high-energy workout." },
+        { id:"yoga-evening", name:"Evening Restore", type:"yoga", category:"restore", difficulty:"Beginner", time:"6:00 PM", duration:"50 min", coach:"Maya", studio:"Mindful Studio", seats:7, capacity:16, description:"Gentle mobility and restorative poses to wind down." },
+        { id:"strength-am", name:"Functional Strength", type:"strength", category:"strength", difficulty:"All Levels", time:"8:00 AM", duration:"45 min", coach:"Jamie", studio:"Studio A", seats:6, capacity:18, description:"Move better with practical strength and balance training." }
       ];
       function getAdminClasses() {
         if(!Array.isArray(sharedState.adminClasses)) {
@@ -206,6 +209,8 @@
       ensureMonthSchedule(today.getFullYear(), today.getMonth());
       let calendarDate = new Date(today.getFullYear(), today.getMonth(), 1);
       let selectedDate = dateKey(today);
+      let selectedCategory = "all";
+      let selectedTrainer = "all";
       let selectedDuration = 3, selectedMethod = "KHQR";
 
       function showAuth(message="") {
@@ -1704,10 +1709,42 @@
         const plans = [{name:"Essential", detail:"Gym access · 8 classes/month",price:29},{name:"Performance Plus",detail:"Unlimited gym & group classes",price:49},{name:"Elite Annual",detail:"All access · 1:1 coaching session",price:499}];
         $("#planOptions").innerHTML = plans.map((plan,index)=>`<div class="plan-option"><div><strong>${plan.name} ${index===1?`<span class="pill pill-mint pill-current">${t("CURRENT")}</span>`:""}</strong><span>${t(plan.detail)}</span></div><div><div class="price">$${plan.price} ${t(index===2?"/ yr":"/ mo")}</div>${index!==1?`<button class="text-link plan-choose" data-plan="${plan.name}">${t("Choose plan →")}</button>`:""}</div></div>`).join("");
       }
+      const categoryLabels = {strength:"Strength",hiit:"HIIT",sunrise:"Sunrise",power:"Power",restore:"Restore"};
+      function categoryClass(cls) { return `class-category-${cls.category}`; }
+      function filteredClassIds(ids) {
+        return ids.filter(id=>{
+          const cls=classCatalog.find(item=>item.id===id);
+          return cls&&
+            (selectedCategory==="all"||cls.category===selectedCategory)&&
+            (selectedTrainer==="all"||cls.coach===selectedTrainer);
+        });
+      }
+      function renderClassFilters() {
+        $$(".category-filter").forEach(button=>{
+          const active=button.dataset.categoryFilter===selectedCategory;
+          button.classList.toggle("active",active);
+          button.setAttribute("aria-pressed",String(active));
+        });
+        $("#trainerFilter").value=selectedTrainer;
+      }
+      function classTrainerMarkup(cls) {
+        return `<span class="class-trainer"><span class="class-trainer-avatar" aria-hidden="true">${escapeHtml(initials(cls.coach))}</span><span>${t("Coach")} ${escapeHtml(cls.coach)}</span></span>`;
+      }
+      function bookingActionMarkup(cls,date,booked,seatCount,conflict=false) {
+        const attributes=`data-class-id="${escapeHtml(cls.id)}" data-date="${escapeHtml(date)}"`;
+        if(booked) return `<span class="pill pill-success booking-pill"><span aria-hidden="true">✓</span> Booked</span><button class="text-link cancel-booking-link" type="button" data-cancel-book ${attributes}>Cancel</button>`;
+        if(state.waitlists.some(item=>item.classId===cls.id&&item.date===date)) return `<span class="pill pill-warning">On waitlist</span>`;
+        if(seatCount===0) return `<button class="btn btn-waitlist" type="button" data-join-waitlist ${attributes}>Join Waitlist</button>`;
+        if(conflict) return `<button class="btn btn-primary btn-conflict" type="button" disabled aria-label="${escapeHtml(t("Time conflict"))}">${t("Time conflict")}</button>`;
+        return `<button class="btn btn-primary" type="button" data-book="${escapeHtml(cls.id)}" data-date="${escapeHtml(date)}">Book this class</button>`;
+      }
       function renderCalendar() {
         const year = calendarDate.getFullYear(), month = calendarDate.getMonth();
         ensureMonthSchedule(year, month);
+        ensureMonthSchedule(year, month-1);
+        ensureMonthSchedule(year, month+1);
         $("#calendarMonthTitle").textContent = formatDate(calendarDate,{month:"long",year:"numeric"});
+        renderClassFilters();
         const firstWeekday = new Date(year,month,1).getDay(), daysInMonth = new Date(year,month+1,0).getDate();
         const prevMonthDays = new Date(year,month,0).getDate();
         const cells = [];
@@ -1716,16 +1753,19 @@
           if(i<firstWeekday){day=prevMonthDays-firstWeekday+i+1;date=new Date(year,month-1,day);outside=true;}
           else if(i>=firstWeekday+daysInMonth){day=i-firstWeekday-daysInMonth+1;date=new Date(year,month+1,day);outside=true;}
           else {day=i-firstWeekday+1;date=new Date(year,month,day);}
-          const key=dateKey(date), ids=sampleSchedule[key]||[];
-          const events=ids.slice(0,2).map(id=>{
+          const key=dateKey(date), ids=filteredClassIds([...new Set([...(sampleSchedule[key]||[]),...bookedClassIds(key)])]);
+          const events=ids.map(id=>{
             const c=classCatalog.find(item=>item.id===id);
             if(!c)return "";
             const isBooked=state.bookings.some(item=>item.classId===id&&item.date===key);
-            return `<span class="calendar-event class-${c.type}${isBooked?" is-booked":""}" title="${escapeHtml(c.name)}${isBooked?` — ${t("Booked")}`:""}">${escapeHtml(c.name.split(" ")[0])}${isBooked?` <span aria-label="${t("Booked")}">✓</span>`:""}</span>`;
+            const label=isBooked
+              ?`<span class="calendar-event-name">${escapeHtml(c.name)}</span><span class="calendar-event-booked"><span aria-hidden="true">✓</span> ${t("Booked")}</span>`
+              :escapeHtml(categoryLabels[c.category]);
+            return `<span class="calendar-event ${categoryClass(c)}${isBooked?" is-booked":""}" title="${escapeHtml(categoryLabels[c.category])}: ${escapeHtml(c.name)}${isBooked?" — Booked":""}">${label}</span>`;
           }).join("");
           const classCount=ids.length?`, ${formatNumber(ids.length)} ${t(ids.length===1?"class":"classes")}`:"";
           const accessibleDate=`${formatDate(date,{month:"long",day:"numeric",year:"numeric"})}${classCount}`;
-          cells.push(`<button class="calendar-day${outside?" outside":""}${key===dateKey(today)?" today":""}${key===selectedDate?" selected":""}" data-date="${key}" aria-label="${escapeHtml(accessibleDate)}"><span class="day-number">${formatNumber(day)}</span><span class="calendar-dots">${events}</span></button>`);
+          cells.push(`<button class="calendar-day${outside?" outside":""}${key===dateKey(today)?" today":""}${key===selectedDate?" selected":""}" type="button" data-date="${key}" aria-pressed="${key===selectedDate}"${key===selectedDate?' aria-current="date"':""} aria-label="${escapeHtml(accessibleDate)}"><span class="day-number">${formatNumber(day)}</span><span class="calendar-dots">${events}</span></button>`);
         }
         $("#calendarGrid").innerHTML = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(day=>`<div class="calendar-weekday">${day}</div>`).join("")+cells.join("");
         renderDayPanel();
@@ -1785,7 +1825,7 @@
         for(let offset=0;offset<21;offset++) {
           const date=addDays(firstDay,offset),key=dateKey(date);
           ensureMonthSchedule(date.getFullYear(),date.getMonth());
-          (sampleSchedule[key]||[]).forEach(id=>{
+          [...new Set([...(sampleSchedule[key]||[]),...bookedClassIds(key)])].forEach(id=>{
             const cls=classCatalog.find(item=>item.id===id);
             if(!cls) return;
             const startMinutes=timeMinutes(cls.time);
@@ -1828,13 +1868,16 @@
           const hasSeatData=Number.isInteger(cls.capacity)&&Number.isFinite(cls.seats);
           const seatCount=hasSeatData?seatsLeft(cls,key):null;
           const status=booked?"booked":seatCount===null||seatCount>0?"available":"full";
-          const statusLabel=labels[status];
+          const statusLabel=status==="booked"?`<span aria-hidden="true">✓</span> ${labels.booked}`:labels[status];
           const seats=seatCount===null?"":`<span class="upcoming-class-seats"><svg class="icon small"><use href="#i-user"/></svg>${formatNumber(seatCount)} ${labels.seatsLeft}</span>`;
+          const waitlisted=state.waitlists.some(item=>item.classId===cls.id&&item.date===key);
           const action=booked
             ?`<button class="upcoming-class-action cancel" type="button" data-cancel-upcoming="${escapeHtml(cls.id)}" data-date="${key}">${labels.cancel}</button>`
             :status==="available"
               ?`<button class="upcoming-class-action" type="button" data-book="${escapeHtml(cls.id)}" data-date="${key}">${labels.book}</button>`
-              :"";
+              :waitlisted
+                ?`<span class="pill pill-warning">On waitlist</span>`
+                :`<button class="upcoming-class-action waitlist" type="button" data-join-waitlist data-class-id="${escapeHtml(cls.id)}" data-date="${key}">Join Waitlist</button>`;
           return `<article class="upcoming-class-item"><div class="upcoming-class-date"><span>${escapeHtml(formatDate(date,{weekday:"short"}))}</span><strong>${escapeHtml(formatNumber(date.getDate()))}</strong><small>${escapeHtml(formatDate(date,{month:"short"}))}</small></div><div class="upcoming-class-content"><div class="upcoming-class-top"><h4>${escapeHtml(cls.name)}</h4><span class="upcoming-class-status ${status}">${statusLabel}</span></div><div class="upcoming-class-trainer"><span class="upcoming-trainer-avatar">${avatar}</span><span><small>${labels.trainer}</small><strong>${escapeHtml(trainerName)}</strong></span></div><div class="upcoming-class-meta"><span><svg class="icon small"><use href="#i-calendar"/></svg>${escapeHtml(formatDate(date,{weekday:"short",month:"short",day:"numeric"}))}</span><span><svg class="icon small"><use href="#i-clock"/></svg>${escapeHtml(timeRange)}</span><span><svg class="icon small"><use href="#i-map-pin"/></svg>${escapeHtml(cls.studio)}</span></div><div class="upcoming-class-footer">${seats}${action}</div></div></article>`;
         }).join("");
       }
@@ -1862,7 +1905,8 @@
       }
       function renderDayPanel() {
         const date = new Date(`${selectedDate}T12:00:00`), schedule = sampleSchedule[selectedDate]||[];
-        const classIds = [...new Set([...schedule,...bookedClassIds(selectedDate)])];
+        const allClassIds = [...new Set([...schedule,...bookedClassIds(selectedDate)])];
+        const classIds = filteredClassIds(allClassIds);
         const dateLabel = formatDate(date,{weekday:"long",month:"long",day:"numeric"});
         const sortedClassIds=[...classIds].sort((firstId,secondId)=>{
           const first=classCatalog.find(item=>item.id===firstId);
@@ -1872,7 +1916,7 @@
         const cards = sortedClassIds.map(id=>{
           const cls=classCatalog.find(item=>item.id===id); if(!cls)return "";
           const booked=bookedClassIds(selectedDate).includes(id);
-          const other=classIds.filter(otherId=>otherId!==id).map(otherId=>classCatalog.find(c=>c.id===otherId)).filter(Boolean);
+          const other=allClassIds.filter(otherId=>otherId!==id).map(otherId=>classCatalog.find(c=>c.id===otherId)).filter(Boolean);
           const conflictingClass=other.find(otherClass=>classesOverlap(cls,otherClass));
           const conflict=Boolean(conflictingClass);
           const seatCount=seatsLeft(cls,selectedDate);
@@ -1880,21 +1924,20 @@
           const conflictText=conflictingClass
             ? `${t("Time conflict")} · ${t(conflictingIsBooked?"Overlaps with your":"Overlaps with")} ${escapeHtml(formatClassTime(conflictingClass.time))} ${escapeHtml(conflictingClass.name)}${conflictingIsBooked?` ${t("booking")}`:""}`
             : "";
-          return `<div class="day-class"><div class="day-class-top"><div><strong>${escapeHtml(cls.name)}</strong><div class="class-meta">${escapeHtml(formatClassTime(cls.time))} · ${escapeHtml(formatClassDuration(cls.duration))}<br>${escapeHtml(cls.studio)} · ${t("Coach")} ${escapeHtml(cls.coach)}</div></div><div class="day-class-status">${booked?` <span class="pill pill-success booking-pill"><span aria-hidden="true">✓</span> ${t("Booked")}</span>`:""}<span class="pill seat-pill ${seatCount<=3?"pill-warning":"pill-mint"}">${formatNumber(seatCount)} ${t("left")}</span></div></div>${conflict?`<div class="conflict-note">${conflictText}</div>`:""}<button class="btn ${booked?"btn-danger":"btn-primary"}" data-book="${cls.id}" data-date="${selectedDate}" ${!booked&&(seatCount===0||conflict)?"disabled":""}>${booked?t("Cancel booking"):t("Book this class")}</button></div>`;
+          return `<div class="day-class"><div class="day-class-top"><div class="day-class-info"><div class="day-class-tags"><span class="pill ${categoryClass(cls)}">${categoryLabels[cls.category]}</span><span class="difficulty-tag">${cls.difficulty}</span></div><strong class="day-class-title">${escapeHtml(cls.name)}</strong><div class="class-meta">${escapeHtml(formatClassTime(cls.time))} · ${escapeHtml(formatClassDuration(cls.duration))}<br>${escapeHtml(cls.studio)} · ${classTrainerMarkup(cls)}</div></div><div class="day-class-status"><span class="pill seat-pill ${seatCount<=3?"pill-warning":"pill-mint"}">${formatNumber(seatCount)} ${t("left")}</span></div></div>${conflict?`<div class="conflict-note">${conflictText}</div>`:""}<div class="booking-actions">${bookingActionMarkup(cls,selectedDate,booked,seatCount,conflict)}</div></div>`;
         }).join("");
         $("#dayPanel").innerHTML=`<div class="eyebrow">${t("DAY SCHEDULE")}</div><h3>${dateLabel}</h3><p>${classIds.length?`${formatNumber(classIds.length)} ${t(classIds.length===1?"class":"classes")} ${t("available")}`:t("A rest day is a good day, too.")}</p>${cards||`<div class="empty-state day-empty"><svg class="icon large"><use href="#i-dumbbell"/></svg><div>${t("No classes scheduled")}</div><p>${t("Explore the class calendar to find your next session.")}</p></div>`}`;
       }
       function renderClassCards(target, ids, date) {
-        const selectedIds=ids||classCatalog.map(item=>item.id);
+        const selectedIds=filteredClassIds(ids||classCatalog.map(item=>item.id));
         const output=selectedIds.map(id=>{
           const cls=classCatalog.find(item=>item.id===id); if(!cls)return "";
           const bookingDate=date||selectedDate;
           const booked=state.bookings.some(item=>item.classId===id && item.date===bookingDate);
           const capacity=seatsLeft(cls,bookingDate);
-          const typeLabel=cls.type[0].toUpperCase()+cls.type.slice(1);
-          return `<article class="card class-card"><div class="class-card-top"><span class="pill class-${cls.type}">${t(typeLabel)}</span>${booked?`<span class="pill pill-success booking-pill"><span aria-hidden="true">✓</span> ${t("Booked")}</span>`:`<span class="seat-count">${formatNumber(capacity)} ${t("spots left")}</span>`}</div><h3>${escapeHtml(cls.name)}</h3><p>${escapeHtml(cls.description)}</p><p class="class-card-details">${escapeHtml(formatClassTime(cls.time))} · ${escapeHtml(formatClassDuration(cls.duration))}<br>${escapeHtml(cls.studio)} · ${t("Coach")} ${escapeHtml(cls.coach)}</p><div class="class-footer"><span class="seat-count">● ${t("Live availability")}</span><button class="btn ${booked?"btn-danger":"btn-primary"}" data-book="${cls.id}" data-date="${bookingDate}">${booked?t("Cancel"):t("Book class")}</button></div></article>`;
+          return `<article class="card class-card"><div class="class-card-top"><span class="pill ${categoryClass(cls)}">${categoryLabels[cls.category]}</span><span class="difficulty-tag">${cls.difficulty}</span></div><h3>${escapeHtml(cls.name)}</h3><p>${escapeHtml(cls.description)}</p><p class="class-card-details">${escapeHtml(formatClassTime(cls.time))} · ${escapeHtml(formatClassDuration(cls.duration))}<br>${escapeHtml(cls.studio)} · ${classTrainerMarkup(cls)}</p><div class="class-footer"><span class="seat-count">${formatNumber(capacity)} ${t("spots left")}</span><div class="booking-actions">${bookingActionMarkup(cls,bookingDate,booked,capacity)}</div></div></article>`;
         }).join("");
-        $(target).innerHTML=output||`<article class="card empty-state class-empty-state">No bookings yet. Browse classes to find your next session.</article>`;
+        $(target).innerHTML=output||`<article class="card empty-state class-empty-state">No classes match these filters.</article>`;
       }
       function renderUserTrainerProfiles() {
         const trainers=userTrainerProfiles();
@@ -1914,8 +1957,7 @@
         const output=state.bookings.map(booking=>{
           const cls=classCatalog.find(item=>item.id===booking.classId); if(!cls)return "";
           const date=new Date(`${booking.date}T12:00:00`);
-          const typeLabel=cls.type[0].toUpperCase()+cls.type.slice(1);
-          return `<article class="card class-card"><div class="class-card-top"><span class="pill class-${cls.type}">${t(typeLabel)}</span><span class="pill pill-success booking-pill">${t("Booked")}</span></div><h3>${escapeHtml(cls.name)}</h3><p>${escapeHtml(formatDate(date,{weekday:"long",month:"short",day:"numeric"}))} · ${escapeHtml(formatClassTime(cls.time))}<br>${escapeHtml(cls.studio)} · ${t("Coach")} ${escapeHtml(cls.coach)}</p><div class="class-footer"><span class="seat-count">${escapeHtml(formatClassDuration(cls.duration))}</span><button class="btn btn-danger" data-book="${cls.id}" data-date="${booking.date}">${t("Cancel booking")}</button></div></article>`;
+          return `<article class="card class-card"><div class="class-card-top"><span class="pill ${categoryClass(cls)}">${categoryLabels[cls.category]}</span><span class="difficulty-tag">${cls.difficulty}</span></div><h3>${escapeHtml(cls.name)}</h3><p>${escapeHtml(formatDate(date,{weekday:"long",month:"short",day:"numeric"}))} · ${escapeHtml(formatClassTime(cls.time))}<br>${escapeHtml(cls.studio)} · ${classTrainerMarkup(cls)}</p><div class="class-footer"><span class="seat-count">${escapeHtml(formatClassDuration(cls.duration))}</span><div class="booking-actions">${bookingActionMarkup(cls,booking.date,true,seatsLeft(cls,booking.date))}</div></div></article>`;
         }).join("");
         $("#bookingList").innerHTML=output||`<article class="card empty-state booking-empty-state">No bookings yet. Browse classes to find your next session.</article>`;
       }
@@ -2047,6 +2089,32 @@
         }
         persist();renderCalendar();renderClassCards("#classList");renderBookings();renderUpcomingClasses();
       }
+      function openBookingConfirmation(id,date) {
+        const cls=classCatalog.find(item=>item.id===id);
+        if(!cls)return;
+        const classDate=new Date(`${date}T12:00:00`);
+        openModal("Confirm Booking",`<div class="class-confirmation"><p class="eyebrow">CLASS BOOKING</p><h2>${escapeHtml(cls.name)}</h2><p>Review your session before reserving your spot.</p><dl class="class-confirmation-details"><div><dt>Date &amp; time</dt><dd>${escapeHtml(formatDate(classDate,{weekday:"long",month:"long",day:"numeric"}))} · ${escapeHtml(formatClassTime(cls.time))}</dd></div><div><dt>Studio room</dt><dd>${escapeHtml(cls.studio)}</dd></div><div><dt>Trainer</dt><dd>${escapeHtml(cls.coach)}</dd></div><div><dt>Difficulty</dt><dd>${cls.difficulty}</dd></div></dl><div class="modal-actions"><button class="btn btn-outline" type="button" data-close-modal>Keep browsing</button><button class="btn btn-primary" type="button" data-confirm-book data-class-id="${escapeHtml(cls.id)}" data-date="${escapeHtml(date)}">Confirm Booking</button></div></div>`);
+      }
+      function openWaitlistConfirmation(id,date) {
+        const cls=classCatalog.find(item=>item.id===id);
+        if(!cls)return;
+        openModal("Join Waitlist",`<div class="class-confirmation"><p class="eyebrow">CLASS WAITLIST</p><h2>${escapeHtml(cls.name)}</h2><p>This class is full. Join the waitlist for a spot in ${escapeHtml(cls.studio)} on ${escapeHtml(formatDate(new Date(`${date}T12:00:00`),{weekday:"long",month:"long",day:"numeric"}))}.</p><div class="modal-actions"><button class="btn btn-outline" type="button" data-close-modal>Not now</button><button class="btn btn-waitlist" type="button" data-confirm-waitlist data-class-id="${escapeHtml(cls.id)}" data-date="${escapeHtml(date)}">Join Waitlist</button></div></div>`);
+      }
+      function joinWaitlist(id,date) {
+        const cls=classCatalog.find(item=>item.id===id);
+        if(!cls)return;
+        if(seatsLeft(cls,date)>0) {
+          $("#modalRoot").replaceChildren();
+          toast("A spot is now available. Book this class instead.");
+          renderCalendar();renderClassCards("#classList");
+          return;
+        }
+        if(!state.waitlists.some(item=>item.classId===id&&item.date===date)) state.waitlists.push({classId:id,date});
+        persist();
+        $("#modalRoot").replaceChildren();
+        renderCalendar();renderClassCards("#classList");renderBookings();
+        toast(`You're on the waitlist for ${cls.name}.`);
+      }
       function openModal(title,content) {
         showModal($("#modalRoot"), title, content, escapeHtml);
       }
@@ -2165,7 +2233,27 @@
           if(receipt){downloadPaymentReceipt(receipt.dataset.receipt);return;}
           const upcomingCancel=event.target.closest("[data-cancel-upcoming]");
           if(upcomingCancel){confirmUpcomingCancellation(upcomingCancel.dataset.cancelUpcoming,upcomingCancel.dataset.date);return;}
-          const book=event.target.closest("[data-book]");if(book){bookClass(book.dataset.book,book.dataset.date);return;}
+          const cancelBooking=event.target.closest("[data-cancel-book]");
+          if(cancelBooking){bookClass(cancelBooking.dataset.classId,cancelBooking.dataset.date);return;}
+          const confirmBooking=event.target.closest("[data-confirm-book]");
+          if(confirmBooking){
+            const {classId,date}=confirmBooking.dataset;
+            $("#modalRoot").replaceChildren();
+            if(state.bookings.some(item=>item.classId===classId&&item.date===date)) {
+              toast("This class is already booked.");
+              renderCalendar();renderClassCards("#classList");
+              return;
+            }
+            bookClass(classId,date);
+            return;
+          }
+          const confirmWaitlist=event.target.closest("[data-confirm-waitlist]");
+          if(confirmWaitlist){joinWaitlist(confirmWaitlist.dataset.classId,confirmWaitlist.dataset.date);return;}
+          const joinWaitlistButton=event.target.closest("[data-join-waitlist]");
+          if(joinWaitlistButton){openWaitlistConfirmation(joinWaitlistButton.dataset.classId,joinWaitlistButton.dataset.date);return;}
+          const book=event.target.closest("[data-book]");if(book){openBookingConfirmation(book.dataset.book,book.dataset.date);return;}
+          const categoryFilter=event.target.closest("[data-category-filter]");
+          if(categoryFilter){selectedCategory=categoryFilter.dataset.categoryFilter;renderCalendar();renderClassCards("#classList");return;}
           const day=event.target.closest("[data-date]");if(day){selectedDate=day.dataset.date;const date=new Date(`${selectedDate}T12:00:00`);calendarDate=new Date(date.getFullYear(),date.getMonth(),1);renderCalendar();return;}
           const mark=event.target.closest("[data-read]");if(mark){const item=state.notifications.find(note=>note.id===mark.dataset.read);if(item)item.unread=false;persist();renderNotifications();return;}
           const remove=event.target.closest("[data-delete-notice]");if(remove){state.notifications=state.notifications.filter(note=>note.id!==remove.dataset.deleteNotice);persist();renderNotifications();return;}
@@ -2190,7 +2278,8 @@
         $("#nextMonth").addEventListener("click",()=>{calendarDate=new Date(calendarDate.getFullYear(),calendarDate.getMonth()+1,1);renderCalendar();});
         $("#todayMonth").addEventListener("click",()=>{calendarDate=new Date(today.getFullYear(),today.getMonth(),1);selectedDate=dateKey(today);renderCalendar();});
         $$("[data-class-tab]").forEach(button=>button.addEventListener("click",()=>switchClassTab(button.dataset.classTab)));
-        $("#bookClassJump").addEventListener("click",()=>switchClassTab("browse"));
+        $("#trainerFilter").addEventListener("change",event=>{selectedTrainer=event.target.value;renderCalendar();renderClassCards("#classList");});
+        $("#bookClassJump").addEventListener("click",()=>switchClassTab("bookings"));
         $("#markAllRead").addEventListener("click",()=>{state.notifications.forEach(note=>note.unread=false);persist();renderNotifications();toast("All notifications marked as read.");});
         $("#durationOptions").addEventListener("change",event=>{if(event.target.name==="duration"){selectedDuration=Number(event.target.value);renderPayments();}});
         $$(".method").forEach(button=>button.addEventListener("click",()=>{selectedMethod=button.dataset.method;renderPayments();}));

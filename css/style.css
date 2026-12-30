@@ -170,7 +170,7 @@
     .nav-item { width: 100%; border: 0; background: transparent; color: #aec4c9; display: flex; align-items: center; gap: 12px; text-align: left; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 12px; font-weight: 700; transition: color .18s, background .18s; }
     .nav-item:hover { color: white; background: rgba(255,255,255,.07); }
     .nav-item.active { color: white; background: rgba(0,184,169,.18); box-shadow: inset 3px 0 var(--brand-primary); }
-    .nav-item .nav-count { margin-left: auto; min-width: 20px; height: 20px; border-radius: 99px; display: grid; place-items: center; color: white; background: var(--brand-primary); font-size: 10px; }
+    .nav-item .nav-count { margin-left: auto; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; display: grid; place-items: center; color: white; background: var(--red); font-size: 10px; font-weight: 800; }
     .sidebar-bottom { margin-top: auto; }
     .sidebar-member { display: flex; align-items: center; gap: 10px; padding: 12px 9px; border-top: 1px solid rgba(255,255,255,.12); margin-top: 15px; }
     .avatar { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center; background: #bdece5; color: #12655e; font-weight: 850; overflow: hidden; }
@@ -255,7 +255,7 @@
     .calendar-day:hover { border-color: #9fddd6; }
     .calendar-day.outside { color: #aab9bd; background: #fafcfc; }
     .calendar-day.today { box-shadow: inset 0 0 0 1.5px var(--brand-primary); }
-    .calendar-day.selected { background: var(--brand-dark); color: white; border-color: var(--brand-dark); }
+    .calendar-day.selected { background: #e8f8f5; color: var(--brand-dark); border: 2px solid var(--brand-primary); box-shadow: none; }
     .calendar-day .day-number { font-weight: 800; font-size: 10px; }
     .calendar-dots { display: flex; flex-direction: column; gap: 3px; margin-top: 7px; }
     .calendar-event { display: block; width: 100%; min-height: 18px; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 4px; padding: 3px 4px; font-size: 8px; line-height: 12px; font-weight: 800; }
@@ -263,10 +263,22 @@
     .class-yoga { background: var(--purple-bg); color: var(--purple-text); }
     .class-cycle { background: var(--blue-bg); color: var(--blue-text); }
     .class-hiit { background: var(--warning-bg); color: var(--warning-text); }
+    .class-category-strength { background: var(--mint-bg); color: var(--mint-text); }
+    .class-category-hiit { background: var(--warning-bg); color: var(--warning-text); }
+    .class-category-sunrise { background: var(--purple-bg); color: var(--purple-text); }
+    .class-category-power { background: var(--blue-bg); color: var(--blue-text); }
+    .class-category-restore { background: var(--teal-bg); color: var(--teal-text); }
     .calendar-event.is-booked { box-shadow: inset 0 0 0 1px rgba(19,60,62,.18); }
     .calendar-legend { display: flex; flex-wrap: wrap; gap: 13px; padding-top: 14px; color: var(--muted); font-size: 9px; }
     .legend-item { display: inline-flex; align-items: center; gap: 5px; }
     .legend-dot { width: 7px; height: 7px; border-radius: 50%; }
+    .class-filters { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 17px; }
+    .category-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+    .category-filter { min-height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: white; color: var(--muted); font-size: 9px; font-weight: 800; }
+    .category-filter:hover { border-color: #9fddd6; color: var(--mint-text); }
+    .category-filter.active { border-color: var(--brand-primary); background: var(--mint-bg); color: var(--mint-text); }
+    .trainer-filter-label { display: grid; gap: 4px; color: var(--muted); font-size: 9px; font-weight: 800; }
+    .trainer-filter-label select { min-width: 125px; min-height: 32px; padding: 0 9px; border: 1px solid var(--border); border-radius: 8px; background: white; color: var(--text); font: inherit; }
     .day-panel { padding: 20px; }
     .day-panel h3 { margin: 0; font-size: 15px; }
     .day-panel > p { color: var(--muted); font-size: 11px; margin: 6px 0 15px; }
@@ -276,6 +288,16 @@
     .day-class .class-meta { color: var(--muted); font-size: 9px; margin-top: 6px; }
     .day-class .btn { min-height: 32px; padding: 0 10px; font-size: 9px; margin-top: 11px; }
     .day-class-status { display: inline-flex; align-items: center; gap: 4px; }
+    .day-class-top > div:first-child > .pill { margin-bottom: 7px; }
+    .difficulty-tag { display: inline-flex; align-items: center; width: fit-content; padding: 4px 7px; border-radius: 999px; background: var(--soft-bg); color: #647a80; font-size: 8px; font-weight: 750; }
+    .class-trainer { display: inline-flex; align-items: center; gap: 5px; }
+    .class-trainer-avatar { display: inline-grid; width: 20px; height: 20px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: var(--mint-bg); color: var(--mint-text); font-size: 8px; font-weight: 850; }
+    .booking-actions { display: inline-flex; align-items: center; gap: 9px; }
+    .booking-actions .btn { min-height: 34px; padding-inline: 11px; font-size: 9px; }
+    .cancel-booking-link { font-size: 9px; }
+    .btn-waitlist, .upcoming-class-action.waitlist { background: var(--warning-bg); color: var(--warning-text); }
+    .btn-waitlist { min-height: 34px; padding-inline: 11px; font-size: 9px; }
+    .btn-waitlist:hover { background: #fde68a; }
     .conflict-note { margin-top: 8px; padding: 7px 8px; border-radius: 7px; color: var(--warning-text); background: var(--warning-bg); font-size: 9px; font-weight: 750; }
     .class-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
     .class-card { padding: 17px; }
@@ -284,6 +306,16 @@
     .class-card p { color: var(--muted); font-size: 10px; margin: 0; line-height: 1.6; }
     .class-card .class-footer { margin-top: 17px; display: flex; justify-content: space-between; align-items: center; }
     .seat-count { font-size: 10px; color: var(--muted); }
+    .class-card-top { align-items: center; }
+    .class-card-details .class-trainer { margin-top: 4px; }
+    .class-card .class-footer .seat-count { flex: 1 1 auto; }
+    .class-confirmation > .eyebrow { margin: 0 0 8px; }
+    .class-confirmation > p:not(.eyebrow) { margin: 8px 0 16px; }
+    .class-confirmation-details { display: grid; gap: 10px; margin: 18px 0; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--soft-bg); }
+    .class-confirmation-details > div { display: flex; justify-content: space-between; gap: 12px; font-size: 10px; }
+    .class-confirmation-details dt { color: var(--muted); }
+    .class-confirmation-details dd { margin: 0; text-align: right; font-weight: 750; }
+    .class-confirmation .modal-actions { justify-content: flex-end; flex-wrap: wrap; }
     .membership-grid { display: grid; grid-template-columns: minmax(0,1.05fr) minmax(300px,.95fr); gap: 18px; }
     .membership-current { padding: 23px; }
     .plan-head { display: flex; justify-content: space-between; gap: 12px; }
@@ -621,7 +653,7 @@ body {
   white-space: nowrap;
 }
 .upcoming-class-status.available { background: #e6f7f5; color: #087b74; }
-.upcoming-class-status.booked { background: #eaf2ff; color: #3468b2; }
+.upcoming-class-status.booked { background: var(--success-bg); color: var(--success-text); }
 .upcoming-class-status.full { background: #fff0f2; color: #bc2945; }
 .upcoming-class-trainer {
   display: flex;
@@ -740,3 +772,284 @@ body {
 .upcoming-cancel-confirmation h2 { padding-right: 20px; }
 .upcoming-cancel-confirmation > p:not(.eyebrow) { margin: 10px 0 0; }
 .upcoming-cancel-confirmation .modal-actions { justify-content: flex-end; flex-wrap: wrap; }
+
+/* Classes calendar & day schedule visual hierarchy polish */
+#page-classes .section-heading {
+  align-items: center;
+  margin-bottom: 14px;
+}
+#page-classes .section-heading .eyebrow {
+  margin-bottom: 2px;
+  font-size: 11px;
+  letter-spacing: .1em;
+}
+#page-classes .section-heading h2 {
+  margin-top: 2px;
+}
+#page-classes .section-heading p {
+  margin-top: 4px;
+  font-size: 14px;
+}
+#bookClassJump {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  gap: 7px;
+  box-shadow: 0 2px 8px rgba(0, 184, 169, .18);
+  white-space: nowrap;
+}
+#bookClassJump:hover {
+  box-shadow: 0 4px 12px rgba(0, 184, 169, .24);
+}
+#page-classes .subnav-tabs {
+  gap: 6px;
+  margin-bottom: 14px;
+}
+#page-classes .tab-button {
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: 750;
+}
+.calendar-layout {
+  align-items: start;
+  gap: 16px;
+}
+.calendar-card,
+.day-panel {
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(15, 61, 76, .045);
+}
+.calendar-card {
+  padding: 16px 18px;
+}
+.class-filters {
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.category-filters {
+  gap: 6px;
+}
+.category-filter {
+  min-height: 30px;
+  padding: 0 11px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.trainer-filter-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.trainer-filter-label select {
+  min-width: 128px;
+  min-height: 30px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.calendar-toolbar {
+  margin-bottom: 10px;
+}
+.calendar-toolbar h3 {
+  font-size: 16px;
+}
+.calendar-controls button {
+  padding: 6px 10px;
+  font-size: 11px;
+}
+.calendar-weekday {
+  padding: 5px 0;
+  font-size: 10px;
+}
+.calendar-day {
+  min-height: 58px;
+  padding: 6px;
+  border-radius: 8px;
+}
+.calendar-day .day-number {
+  font-size: 11px;
+}
+.calendar-dots {
+  gap: 2px;
+  margin-top: 4px;
+}
+.calendar-event {
+  min-height: 17px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 13px;
+  font-weight: 700;
+}
+.calendar-event.is-booked {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 0;
+  padding: 3px 4px;
+  border: 1px solid #bbf7d0;
+  border-radius: 6px;
+  background: #f8fffb;
+  color: var(--ink);
+  white-space: normal;
+  box-shadow: none;
+}
+.calendar-event-name {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.calendar-event-booked {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--success-bg);
+  color: var(--success-text);
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.booking-pill {
+  padding: 4px 10px;
+  font-weight: 800;
+}
+.upcoming-class-status.booked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--success-bg);
+  color: var(--success-text);
+  font-weight: 800;
+}
+.calendar-legend {
+  padding-top: 10px;
+  font-size: 10px;
+}
+.day-panel {
+  position: sticky;
+  top: 90px;
+  padding: 18px;
+}
+.day-panel > .eyebrow {
+  font-size: 10px;
+  letter-spacing: .1em;
+}
+.day-panel h3 {
+  margin-top: 4px;
+  font-size: 17px;
+}
+.day-panel > p {
+  margin: 4px 0 12px;
+  font-size: 12px;
+}
+.day-class {
+  margin: 10px 0 0;
+  padding: 13px 14px;
+  border-radius: 11px;
+  background: #fff;
+}
+.day-class-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.day-class-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.day-class .pill,
+.day-class-status .seat-pill {
+  padding: 3px 8px;
+  font-size: 10.5px;
+  line-height: 1.25;
+  font-weight: 750;
+}
+.day-class .difficulty-tag {
+  padding: 3px 7px;
+  font-size: 10px;
+  line-height: 1.25;
+}
+.day-class .day-class-title {
+  display: block;
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -.015em;
+}
+.day-class .class-meta {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.day-class .class-trainer {
+  margin-top: 2px;
+  gap: 6px;
+}
+.day-class .class-trainer-avatar {
+  width: 22px;
+  height: 22px;
+  background: var(--mint-bg);
+  color: var(--brand-dark);
+  font-size: 9px;
+  font-weight: 800;
+}
+.day-class .conflict-note {
+  margin-top: 9px;
+  padding: 7px 10px;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.day-class .booking-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.day-class .booking-actions .btn,
+.day-class .btn-waitlist {
+  min-height: 34px;
+  margin-top: 0;
+  padding: 0 13px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: none;
+}
+.day-class .booking-actions .btn:disabled,
+.day-class .booking-actions .btn-conflict {
+  background-color: #f1f5f9 !important;
+  color: #64748b !important;
+  border: 1px solid #e2e8f0;
+  box-shadow: none;
+}
+.day-class .cancel-booking-link {
+  font-size: 11.5px;
+}
+.content {
+  padding-top: 22px;
+}
