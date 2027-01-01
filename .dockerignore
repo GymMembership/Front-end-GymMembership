@@ -1,0 +1,13 @@
+# Ignore files not needed in the Docker build context
+.git
+.gitignore
+docs
+README.md
+package.json
+Dockerfile
+docker-compose.yml
+.dockerignore
+node_modules
+*.log
+.DS_Store
+Thumbs.db
