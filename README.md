@@ -67,7 +67,8 @@ origins configured in its `.env`.
 
 The frontend configuration is centralized in `js/config/appConfig.js`.
 `USE_MOCK_AUTH` is `false` for live API mode; set it to `true` to use local
-demo data instead. `API_BASE_URL` points to `http://localhost:8000/api/v1`.
+demo data instead. `API_BASE_URL` uses the relative path `/api/v1`, which
+expects the frontend to be served behind an Nginx reverse proxy for the API.
 Do not put passwords, tokens, or other secrets in frontend configuration.
 Use the admin email and password configured in the backend `.env`; public
 registration creates member accounts only.
