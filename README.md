@@ -49,21 +49,17 @@ require an API endpoint to actually update credentials.
 
 ## Run locally
 
-Run the frontend and the sibling FastAPI backend in separate terminals:
-
-```powershell
-cd Front-end-GymMembership
-npm run dev
-```
+Start the backend, database, and Nginx-served frontend together from the
+backend project so frontend API requests use the same-origin `/api/` proxy:
 
 ```powershell
 cd Backend_GymMembership
-docker compose up --build db backend
+docker compose up --build
 ```
 
-Open `http://localhost:4173/pages/login.html`. The backend listens on port
-`8000`, runs migrations and seed data on startup, and allows the frontend
-origins configured in its `.env`.
+Open `http://localhost:8080/pages/login.html`. The backend listens on port
+`8000`, runs migrations and seed data on startup, and the frontend is served
+by the Nginx container that proxies `/api/` requests to it.
 
 The frontend configuration is centralized in `js/config/appConfig.js`.
 `USE_MOCK_AUTH` is `false` for live API mode; set it to `true` to use local
