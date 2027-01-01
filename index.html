@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <base href="/">
   <meta name="theme-color" content="#0f3d4c">
-  <title>GymCare — Fitness Portal</title>
-  <link rel="stylesheet" href="/css/style.css">
-  <link rel="stylesheet" href="/css/dashboard.css">
-  <link rel="stylesheet" href="/css/responsive.css">
-  <script type="module" src="/js/app.js"></script>
+  <title>GymCare</title>
+  <link rel="stylesheet" href="./css/style.css">
+  <link rel="stylesheet" href="./css/dashboard.css">
+  <link rel="stylesheet" href="./css/responsive.css">
+  <script src="./js/vendor/qrcode.min.js"></script>
+  <script type="module" src="./js/app.js"></script>
 </head>
 <body>
   <div id="authView" class="auth-shell" data-state="/login">
@@ -161,22 +161,36 @@
             <div id="adminPlansList" class="admin-plan-grid" aria-live="polite"></div>
           </section>
           <section id="adminReportsSection" class="admin-section hidden">
-            <div class="card admin-report-toolbar">
-              <label class="admin-report-period" for="adminReportRange"><span>Reporting Period</span><select id="adminReportRange" class="admin-select"><option value="30d" selected>Last 30 Days</option><option value="7d">Last 7 Days</option><option value="90d">Last 90 Days</option></select></label>
-              <button class="btn admin-report-print-button" id="adminReportPrintPreview" type="button" data-admin-action="report-print-preview"><svg class="icon small"><use href="#i-card"/></svg>Print-Ready Summary</button>
+            <div class="card admin-report-toolbar no-print">
+              <label class="admin-report-period" for="adminReportRange"><span>Reporting Period</span><select id="adminReportRange" class="admin-select"><option value="today">Today</option><option value="1m" selected>Last 1 Month</option><option value="3m">Last 3 Months</option></select></label>
+              <div class="admin-report-export-actions"><button class="btn btn-outline btn-sm" id="adminReportsRefresh" type="button">Refresh</button><button class="btn btn-outline btn-sm" type="button" data-report-export="excel">Export Excel</button><button class="btn btn-outline btn-sm" type="button" data-report-export="pdf">Export PDF</button><button class="btn admin-report-print-button btn-sm" type="button" data-report-export="print">Print Report</button></div>
             </div>
-            <div id="adminReportKpis" class="admin-report-kpis" aria-label="Performance summary"></div>
+            <header class="admin-report-heading"><div><p class="eyebrow">GYM PERFORMANCE</p><h2>Reports &amp; Analytics</h2><p id="adminReportPeriodLabel">Last 1 Month</p><p id="adminReportSourceNotice" class="admin-report-source-notice"></p></div></header>
+            <div id="adminReportKpis" class="admin-report-kpis" aria-label="Report summary" aria-live="polite"></div>
             <div class="admin-report-grid">
-              <article class="card admin-panel admin-attendance-panel">
-                <div class="admin-report-panel-heading"><h2>Attendance by Class Category</h2><p>Average studio capacity utilization</p></div>
-                <div id="adminAttendanceCategories" class="admin-attendance-categories" aria-live="polite"></div>
+              <article class="card admin-panel admin-report-analytics-card admin-report-revenue-card">
+                <div class="admin-report-panel-heading"><div><h2>Revenue Overview</h2><p>Successful payments in the selected period</p></div></div>
+                <div id="adminRevenueChart" class="admin-revenue-chart" aria-live="polite"></div>
+                <h3 class="admin-report-subheading">Revenue by membership plan</h3><div id="adminRevenueByPlan" class="admin-revenue-plans"></div>
               </article>
-              <article class="card admin-panel admin-renewal-panel">
-                <div class="admin-report-panel-heading"><h2>Monthly Renewal Trend</h2><p>Renewed vs lapsed memberships (Jul–Dec 2026)</p></div>
-                <div id="adminReportChart" class="admin-renewal-chart" role="img" aria-label="Monthly renewed and lapsed memberships"></div>
-                <div id="adminRenewalLegend" class="admin-renewal-legend"></div>
+              <article class="card admin-panel admin-report-analytics-card">
+                <div class="admin-report-panel-heading"><div><h2>Membership Overview</h2><p>Current membership status</p></div></div>
+                <div id="adminMembershipOverview" class="admin-membership-overview"></div>
+              </article>
+              <article class="card admin-panel admin-report-analytics-card">
+                <div class="admin-report-panel-heading"><div><h2>Attendance Report</h2><p>Checked-in participants by class</p></div></div>
+                <div id="adminAttendanceChart" class="admin-attendance-chart" aria-live="polite"></div>
+              </article>
+              <article class="card admin-panel admin-report-analytics-card">
+                <div class="admin-report-panel-heading"><div><h2>Membership Renewal Trend</h2><p>Renewed vs expired / non-renewed memberships</p></div></div>
+                <div id="adminRenewalChart" class="admin-renewal-chart" aria-live="polite"></div>
               </article>
             </div>
+            <article class="card admin-report-insights"><div class="admin-report-panel-heading"><div><h2>Business Insights</h2><p>Observations from available report data</p></div></div><div id="adminReportInsights" class="admin-report-insights-list" aria-live="polite"></div></article>
+            <article class="card admin-report-summary">
+              <header class="admin-report-summary-heading"><h2>Report Data</h2></header>
+              <div id="adminReportTableWrap" class="admin-report-table-wrap"></div>
+            </article>
           </section>
           <section id="adminPaymentsSection" class="admin-section hidden">
             <div class="admin-section-heading"><div><p class="eyebrow">PAYMENT MANAGEMENT</p><h2>Payments</h2><p>Search transactions, review payment details and export records.</p></div><button class="btn btn-outline" type="button" data-admin-action="payments-export">Export CSV</button></div>

@@ -18,6 +18,7 @@
     import { isValidEmail } from "./utils/validators.js";
     import { navigateToRole, pageRoleForPath } from "./router.js";
     import { getLanguage, initializeTranslations, setLanguage, t, translateText } from "./services/i18nService.js";
+    import { exportAdminReportExcel, renderAdminReportPage } from "./services/reportRenderer.js";
 
     (() => {
       "use strict";
@@ -25,7 +26,7 @@
       const today = new Date();
       const defaultState = () => ({
         authenticated: false, role: null,
-        member: { name: "Alex Morgan", email: "alex.morgan@example.com", phone: "+855 12 345 678", birthday: "", avatar: "" },
+        member: { memberId:"GP-2025-0842", name: "Alex Morgan", email: "alex.morgan@example.com", phone: "+855 12 345 678", birthday: "", avatar: "" },
         registeredUsers: [],
         expiry: dateKey(addDays(today, 62)), membershipStatus: "active",
         notifications: [
@@ -96,7 +97,31 @@
       const daysRemaining = () => calculateDaysRemaining(state.expiry);
       const effectiveMembershipStatus = () =>
         getEffectiveMembershipStatus(state.membershipStatus, daysRemaining());
-      function qrMarkup(count) { return Array.from({length:count}, (_,i) => `<i aria-hidden="true"></i>`).join(""); }
+      function memberIdCode() {
+        if(state.member.memberId) return String(state.member.memberId);
+        if(currentUser?.id) return `GP-2025-${String(currentUser.id).padStart(4,"0")}`;
+        return "GP-2025-0842";
+      }
+      function memberQrPayload() {
+        return JSON.stringify({
+          type:"gymcare-member",
+          memberId:memberIdCode(),
+          name:state.member.name,
+          email:state.member.email
+        });
+      }
+      async function renderMemberQr(canvas, size=172) {
+        if(!canvas || !window.QRCodeLib) return;
+        await window.QRCodeLib.toCanvas(canvas, memberQrPayload(), {
+          width:size,
+          margin:2,
+          errorCorrectionLevel:"M",
+          color:{dark:"#0f3d4c",light:"#ffffff"}
+        });
+      }
+      function passQrCanvas(size=49) {
+        return `<canvas width="${size}" height="${size}" aria-hidden="true"></canvas>`;
+      }
 
       const classCatalog = [
         { id:"strength", name:"Strength & Conditioning", type:"strength", category:"strength", difficulty:"All Levels", time:"6:30 PM", duration:"50 min", coach:"Jamie", studio:"Studio A", seats:8, capacity:18, description:"Build strength and move with confidence in this full-body session." },
@@ -214,6 +239,7 @@
       let selectedDuration = 3, selectedMethod = "KHQR";
 
       function showAuth(message="") {
+        currentAdminReportModel=null;
         navigateToRole("login",true);
         $("#authView").classList.remove("hidden");
         $("#appView").classList.add("hidden");
@@ -233,10 +259,8 @@
         $("#adminStaffList").textContent="";
         $("#adminPlansList").textContent="";
         $("#adminTrendChart").textContent="";
-        $("#adminReportChart").textContent="";
         $("#adminReportKpis").textContent="";
-        $("#adminAttendanceCategories").textContent="";
-        $("#adminRenewalLegend").textContent="";
+        ["adminRevenueChart","adminRevenueByPlan","adminMembershipOverview","adminAttendanceChart","adminRenewalChart","adminReportInsights","adminReportTableWrap"].forEach(id=>{const node=$("#"+id);if(node)node.textContent="";});
         $("#adminMembersDonut").textContent="";
         $("#adminMembersLegend").textContent="";
         $("#adminMembersTotal").textContent="0";
@@ -293,11 +317,6 @@
           "30d":[94,91,86,79],
           "90d":[95,92,87,81]
         };
-        const renewalTrendByRange={
-          "7d":[[36,10],[39,8],[35,11],[42,9],[45,7],[47,6]],
-          "30d":[[168,43],[174,36],[166,47],[181,38],[190,34],[202,29]],
-          "90d":[[482,132],[495,121],[478,139],[512,112],[526,105],[548,98]]
-        };
         const periods={ "7d":7,"30d":30,"90d":90 };
         const cutoff=dateKey(addDays(today,-periods[selectedRange]));
         const periodBookings=state.bookings.filter(booking=>booking.date>=cutoff&&booking.date<=dateKey(today));
@@ -326,16 +345,18 @@
           newSignups:Math.max(0,summaryByRange[selectedRange].newSignups+memberDelta),
           netSignups:summaryByRange[selectedRange].netSignups+memberDelta
         };
-        const categoryNames=["HIIT & Conditioning","Vinyasa Yoga & Mobility","Barbell Strength","Indoor Cycling"];
-        const categoryTypes=["hiit","yoga","strength","cycle"];
+        const categoryNames=["HIIT & Conditioning","Vinyasa Yoga & Mobility","Barbell Strength","Indoor Cycling","Boxing & Core","Pilates Reformer"];
+        const categoryTypes=["hiit","yoga","strength","cycle","hiit","yoga"];
+        const allCategoryValues={"7d":[92,89,84,76,86,90],"30d":[94,91,86,79,88,90],"90d":[95,92,87,81,89,91]};
         const attendanceByCategory=categoryNames.map((name,index)=>({
-          name,value:Math.min(100,defaultCategories[selectedRange][index]+checkInsByType[categoryTypes[index]]*.2)
+          name,value:Math.min(100,allCategoryValues[selectedRange][index]+checkInsByType[categoryTypes[index]]*.2)
         }));
-        const localActivity=periodBookings.length;
-        const renewalTrend=renewalTrendByRange[selectedRange].map(([renewed,lapsed])=>({
-          renewed:renewed+localActivity,lapsed
-        }));
-        return {labels,revenue,bookings,summary,attendanceByCategory,renewalTrend};
+        const paymentTrend=[
+          {month:"Jul",paid:168,unpaid:43},{month:"Aug",paid:174,unpaid:36},
+          {month:"Sep",paid:166,unpaid:47},{month:"Oct",paid:181,unpaid:38},
+          {month:"Nov",paid:190,unpaid:34},{month:"Dec",paid:202,unpaid:29}
+        ];
+        return {labels,revenue,bookings,summary,attendanceByCategory,paymentTrend};
       }
       function mockApiRequest(path, options={}) {
         const method = (options.method || "GET").toUpperCase();
@@ -365,8 +386,8 @@
         }
         if(path==="/auth/register"&&method==="POST") {
           const body=JSON.parse(options.body||"{}");
-          const name=String(body.name||"").trim(),email=String(body.email||"").trim().toLowerCase();
-          if(!name||!isValidEmail(email)||body.role!=="user") return error(400,"Enter your name, valid email and User account role.");
+          const name=String(body.full_name||body.name||"").trim(),email=String(body.email||"").trim().toLowerCase();
+          if(!name||!isValidEmail(email)||(body.role!==undefined&&body.role!=="user")) return error(400,"Enter your name and valid email.");
           const existing=["admin@gymcare.test","user@gymcare.test",...state.registeredUsers.map(account=>account.email.toLowerCase())];
           if(existing.includes(email)) return error(409,"An account with this email already exists.");
           const account={name,email};
@@ -600,10 +621,24 @@
       }
       let activeAdminSection="dashboard";
       let selectedAdminRange="30d";
+      let selectedReportPeriod="1m";
+      let currentAdminReportModel=null;
       function adminCollection(data,key) {
-        const records=Array.isArray(data)?data:data?.[key];
+        const records=Array.isArray(data)?data:data?.[key]??data?.items;
         if(!Array.isArray(records)) throw new Error(`The GymCare API returned an invalid ${key} list.`);
         return records;
+      }
+      async function loadAllAdminPages(path,key) {
+        const first=await apiRequest(path);
+        const items=adminCollection(first,key);
+        const pageSize=Number(first?.page_size)||items.length;
+        const pageCount=Math.ceil(Number(first?.total||items.length)/pageSize);
+        if(pageCount<=1) return first;
+        const pages=await Promise.all(Array.from({length:pageCount-1},(_,index)=>{
+          const separator=path.includes("?")?"&":"?";
+          return apiRequest(`${path}${separator}page=${index+2}`);
+        }));
+        return {...first,items:items.concat(...pages.map(page=>adminCollection(page,key)))};
       }
       function normalizeAdminMembers(data,key="members") {
         const records=adminCollection(data,key);
@@ -620,10 +655,10 @@
             else start.setMonth(start.getMonth()-durationMonths);
             if(!Number.isNaN(start.getTime())) startDate=dateKey(start);
           }
-          const registrationValue=String(record.registeredAt||record.registered_at||record.createdAt||record.created_at||"");
+          const registrationValue=String(record.registeredAt||record.registered_at||record.registrationDate||record.registration_date||record.createdAt||record.created_at||"");
           const registrationDate=registrationValue?new Date(registrationValue):null;
           const registeredAt=registrationDate&&!Number.isNaN(registrationDate.getTime())
-            ?dateKey(registrationDate):startDate;
+            ?dateKey(registrationDate):"";
           return {
             ...member,
             memberId:String(record.memberId||record.member_id||(numericId?`GC-${numericId}`:member.id)),
@@ -633,37 +668,114 @@
         });
       }
       function normalizeAdminPlans(data) {
-        return normalizeMembershipPlans(adminCollection(data,"plans"));
+        const plans=adminCollection(data,"plans").map(record=>{
+          const durationDays=Number(record.durationDays??record.duration_days??0);
+          const billingPeriod=record.billingPeriod||record.period||(
+            durationDays===1?"Daily":durationDays===30?"1 Month":durationDays===90?"3 Months":durationDays===365?"1 Year":`${durationDays} Days`
+          );
+          return {
+            ...record,
+            billingPeriod,
+            durationDays,
+            durationMonths:billingPeriod==="1 Month"?1:billingPeriod==="3 Months"?3:billingPeriod==="1 Year"?12:0,
+            active:record.active??record.is_active
+          };
+        });
+        return normalizeMembershipPlans(plans);
       }
       function normalizeAdminClasses(data) {
         const records=adminCollection(data,"classes");
-        return normalizeClasses(records,dateKey(today)).map((cls,index)=>{
-          const source=records[index]||{};
+        const adapted=records.map(source=>{
+          const scheduled=source.schedule_time?new Date(source.schedule_time):null;
+          const validSchedule=scheduled&&!Number.isNaN(scheduled.getTime());
+          return {
+            ...source,
+            name:source.name||source.title,
+            trainer:source.trainer?.full_name||source.trainer||source.trainerName,
+            date:source.date||source.classDate||(validSchedule?dateKey(scheduled):""),
+            time:source.time||(validSchedule?formatTime(scheduled):""),
+            studio:source.studio||"Main Gym",
+            capacity:source.capacity,
+            enrolled:source.enrolled??source.enrolled_count??source.enrolledMembers??0,
+            duration:`${Number(source.duration_minutes||source.durationMinutes||60)} min`,
+            durationMinutes:Number(source.duration_minutes||source.durationMinutes||60),
+            description:source.description||"",
+            type:String(source.type||source.category||"strength").toLowerCase(),
+            trainerId:source.trainerId||source.trainer_id
+          };
+        });
+        return normalizeClasses(adapted,dateKey(today)).map((cls,index)=>{
+          const source=adapted[index]||{};
           const sample=classCatalog.find(item=>item.id===cls.id);
           const defaultEnrollments={strength:12,yoga:9,cycle:16,hiit:7,"yoga-evening":11,"strength-am":14};
           const hasEnrollment=source.enrolled!==undefined||source.enrolledMembers!==undefined;
           return {
             ...cls,
             description:cls.description||sample?.description||"",
+            durationMinutes:source.durationMinutes,
+            duration:source.duration,
             enrolled:hasEnrollment?cls.enrolled:(USE_MOCK_AUTH?(defaultEnrollments[cls.id]||0):cls.enrolled)
           };
         });
       }
+      function normalizeLiveAdminMembers(userData,subscriptionData) {
+        const users=adminCollection(userData,"members");
+        const subscriptions=adminCollection(subscriptionData,"subscriptions");
+        const byUser=new Map();
+        for(const subscription of subscriptions) {
+          const key=String(subscription.user_id);
+          const existing=byUser.get(key);
+          const subscriptionIsCurrent=subscription.status==="active"&&subscription.start_date<=dateKey(today)&&subscription.end_date>=dateKey(today);
+          const existingIsCurrent=existing?.status==="active"&&existing.start_date<=dateKey(today)&&existing.end_date>=dateKey(today);
+          if(!existing||subscriptionIsCurrent&&!existingIsCurrent
+            ||subscriptionIsCurrent===existingIsCurrent&&String(subscription.start_date)>String(existing.start_date)) {
+            byUser.set(key,subscription);
+          }
+        }
+        const members=users.map(user=>{
+          const subscription=byUser.get(String(user.id));
+          const allSubscriptions=subscriptions.filter(item=>String(item.user_id)===String(user.id)&&item.status==="active");
+          return {
+            ...user,
+            id:String(user.id),
+            memberId:`GC-${String(user.id).padStart(5,"0")}`,
+            name:user.full_name,
+            plan:subscription?.plan?.name||"No membership",
+            planId:subscription?.plan_id||"",
+            subscriptionId:subscription?.id||"",
+            subscriptionIds:allSubscriptions.map(item=>item.id),
+            startDate:subscription?.start_date||"",
+            expires:subscription?.end_date||"",
+            status:subscription?.status||"inactive",
+            membershipStatus:subscription?.status||"inactive"
+          };
+        });
+        return normalizeAdminMembers({members});
+      }
       function normalizeAdminStaff(data) {
         return normalizeTrainers(adminCollection(data,"staff"));
       }
-      function normalizeAdminPayments(data) {
+      function normalizeAdminPayments(data,members=[],plans=[]) {
+        const memberById=new Map(members.map(member=>[String(member.id),member]));
+        const planById=new Map(plans.map(plan=>[String(plan.id),plan]));
         return adminCollection(data,"payments").map(record=>{
+          const paymentDate=record.date||record.paymentDate||record.paid_at||record.created_at||"";
+          const userId=record.memberId||record.user_id||"";
+          const planId=record.plan_id;
+          const methodNames={mobile_wallet:"KHQR",bank_transfer:"Bank transfer",card:"Card",cash:"Cash"};
+          const statusNames={paid:"Paid",pending:"Pending",failed:"Failed"};
           const payment={
-            id:String(record.id||record.transactionId||""),
-            memberId:String(record.memberId||""),
-            memberName:String(record.memberName||""),
-            plan:String(record.plan||record.membershipPlan||""),
+            id:String(record.id||record.transaction_ref||record.transactionId||""),
+            memberId:String(userId),
+            memberName:String(record.memberName||record.member_name||memberById.get(String(userId))?.name||""),
+            plan:String(record.plan||record.membershipPlan||record.plan_name||planById.get(String(planId))?.name||""),
             amount:Number(record.amount),
-            date:String(record.date||record.paymentDate||""),
-            method:String(record.method||record.paymentMethod||""),
+            date:String(paymentDate).slice(0,10),
+            method:String(record.method||record.payment_method||record.paymentMethod||""),
             status:String(record.status||"")
           };
+          payment.method=methodNames[payment.method]||payment.method;
+          payment.status=statusNames[payment.status]||payment.status;
           if(!payment.id||!payment.memberName||!payment.plan||!Number.isFinite(payment.amount)||payment.amount<0
             ||Number.isNaN(new Date(`${payment.date}T12:00:00`).getTime())||!payment.method||!payment.status) {
             throw new Error("The GymCare API returned invalid payment records.");
@@ -682,79 +794,6 @@
       function adminFullDate(value) {
         const date=new Date(`${String(value||"")}T12:00:00`);
         return Number.isNaN(date.getTime())?"Date not set":formatDate(date,{month:"short",day:"numeric",year:"numeric"});
-      }
-      function adminReportViewModel(report,range=selectedAdminRange) {
-        const defaults={
-          "7d":{averageAttendance:86.9,attendanceChange:1.4,renewalRate:85.7,renewedMembers:264,eligibleMembers:308,monthlyRecurringRevenue:48920,mrrChange:6.4,newSignups:24,netSignups:15},
-          "30d":{averageAttendance:88.4,attendanceChange:2.1,renewalRate:84.2,renewedMembers:1082,eligibleMembers:1284,monthlyRecurringRevenue:48920,mrrChange:6.4,newSignups:94,netSignups:62},
-          "90d":{averageAttendance:89.1,attendanceChange:3.8,renewalRate:84.7,renewedMembers:3264,eligibleMembers:3852,monthlyRecurringRevenue:48920,mrrChange:6.4,newSignups:281,netSignups:181}
-        };
-        const summary={...defaults[range],...(report?.summary||{})};
-        const numericKeys=["averageAttendance","attendanceChange","renewalRate","renewedMembers","eligibleMembers","monthlyRecurringRevenue","mrrChange","newSignups","netSignups"];
-        numericKeys.forEach(key=>{
-          summary[key]=Number(summary[key]);
-          if(!Number.isFinite(summary[key])||(summary[key]<0&&key!=="attendanceChange"&&key!=="mrrChange")) {
-            throw new Error("The GymCare API returned invalid performance summary data.");
-          }
-          if((key==="averageAttendance"||key==="renewalRate")&&summary[key]>100) {
-            throw new Error("The GymCare API returned invalid performance summary data.");
-          }
-        });
-        const defaultCategories={
-          "7d":[92,89,84,76],
-          "30d":[94,91,86,79],
-          "90d":[95,92,87,81]
-        };
-        const categoryNames=["HIIT & Conditioning","Vinyasa Yoga & Mobility","Barbell Strength","Indoor Cycling"];
-        const categories=Array.isArray(report?.attendanceByCategory)?report.attendanceByCategory:categoryNames.map((name,index)=>({name,value:defaultCategories[range][index]}));
-        if(!categories.length) throw new Error("The GymCare API returned no class attendance categories.");
-        const attendanceByCategory=categories.map(item=>{
-          const name=String(item.name||item.category||"");
-          const value=Number(item.value??item.percentage);
-          if(!name||!Number.isFinite(value)||value<0||value>100) throw new Error("The GymCare API returned invalid class attendance data.");
-          return {name,value};
-        });
-        const trendDefaults={
-          "7d":[[36,10],[39,8],[35,11],[42,9],[45,7],[47,6]],
-          "30d":[[168,43],[174,36],[166,47],[181,38],[190,34],[202,29]],
-          "90d":[[482,132],[495,121],[478,139],[512,112],[526,105],[548,98]]
-        };
-        const months=["Jul","Aug","Sep","Oct","Nov","Dec"];
-        const trend=Array.isArray(report?.renewalTrend)?report.renewalTrend:trendDefaults[range].map(([renewed,lapsed],index)=>({month:months[index],renewed,lapsed}));
-        if(trend.length!==6) throw new Error("The GymCare API returned invalid monthly renewal data.");
-        const renewalTrend=trend.map((item,index)=>{
-          const month=String(item.month||months[index]);
-          const renewed=Number(item.renewed),lapsed=Number(item.lapsed);
-          if(!Number.isFinite(renewed)||renewed<0||!Number.isFinite(lapsed)||lapsed<0) throw new Error("The GymCare API returned invalid monthly renewal data.");
-          return {month,renewed,lapsed};
-        });
-        return {summary,attendanceByCategory,renewalTrend};
-      }
-      function renderAdminReports(report) {
-        if(!report) return;
-        const model=adminReportViewModel(report,selectedAdminRange);
-        const summary=model.summary;
-        const items=[
-          {label:"Avg. Class Attendance",value:`${summary.averageAttendance.toFixed(1)}%`,detail:`${summary.attendanceChange>=0?"+":""}${summary.attendanceChange.toFixed(1)}% vs prior period`},
-          {label:"Renewal Rate",value:`${summary.renewalRate.toFixed(1)}%`,detail:`${summary.renewedMembers.toLocaleString("en-US")} of ${summary.eligibleMembers.toLocaleString("en-US")} members`},
-          {label:"Monthly Recurring Revenue",value:adminCurrency(summary.monthlyRecurringRevenue),detail:`${summary.mrrChange>=0?"+":""}${summary.mrrChange.toFixed(1)}% MoM`},
-          {label:"New Signups",value:summary.newSignups.toLocaleString("en-US"),detail:`Net ${summary.netSignups>=0?"+":""}${summary.netSignups.toLocaleString("en-US")} after churn`}
-        ];
-        $("#adminReportKpis").innerHTML=items.map(item=>`<article class="admin-report-kpi"><span class="admin-report-kpi-label">${escapeHtml(item.label)}</span><strong class="admin-report-kpi-value">${escapeHtml(item.value)}</strong><span class="admin-report-kpi-detail">${escapeHtml(item.detail)}</span></article>`).join("");
-        $("#adminAttendanceCategories").innerHTML=model.attendanceByCategory.map((item,index)=>`<div class="admin-attendance-row"><div class="admin-attendance-heading"><span>${escapeHtml(item.name)}</span><strong>${item.value.toFixed(0)}%</strong></div><div class="admin-attendance-track" role="img" aria-label="${escapeHtml(item.name)}: ${item.value.toFixed(1)} percent"><span class="admin-attendance-fill ${index%2?"is-accent":"is-brand"}" style="width:${item.value}%"></span></div></div>`).join("");
-        const maxValue=Math.max(...model.renewalTrend.flatMap(item=>[item.renewed,item.lapsed]),1);
-        const chartTop=14,chartBottom=119,chartHeight=chartBottom-chartTop,groupWidth=500/6,barWidth=14,barGap=5;
-        const grid=[14,49,84,119].map(y=>`<line class="admin-renewal-gridline" x1="20" y1="${y}" x2="520" y2="${y}"/>`).join("");
-        const bars=model.renewalTrend.map((item,index)=>{
-          const x=20+index*groupWidth+(groupWidth-(barWidth*2+barGap))/2;
-          const renewedHeight=item.renewed/maxValue*chartHeight;
-          const lapsedHeight=item.lapsed/maxValue*chartHeight;
-          const renewedY=chartBottom-renewedHeight,lapsedY=chartBottom-lapsedHeight;
-          const center=x+barWidth+barGap/2;
-          return `<g><rect class="admin-renewal-bar is-renewed" x="${x}" y="${renewedY.toFixed(2)}" width="${barWidth}" height="${renewedHeight.toFixed(2)}" rx="3"><title>${escapeHtml(item.month)} renewed: ${item.renewed}</title></rect><rect class="admin-renewal-bar is-lapsed" x="${x+barWidth+barGap}" y="${lapsedY.toFixed(2)}" width="${barWidth}" height="${lapsedHeight.toFixed(2)}" rx="3"><title>${escapeHtml(item.month)} lapsed: ${item.lapsed}</title></rect><text class="admin-renewal-month" x="${center}" y="139" text-anchor="middle">${escapeHtml(item.month)}</text></g>`;
-        }).join("");
-        $("#adminReportChart").innerHTML=`<svg viewBox="0 0 540 150" role="img" aria-label="Monthly renewal trend from July to December 2026">${grid}${bars}</svg>`;
-        $("#adminRenewalLegend").innerHTML='<span><i class="is-renewed"></i>Renewed</span><span><i class="is-lapsed"></i>Lapsed</span>';
       }
       function daysUntilExpiry(member) {
         const expiry=String(member.expires||"");
@@ -1009,7 +1048,20 @@
           const button=form.querySelector('button[type="submit"]');
           button.disabled=true;
           try {
-            await apiRequest(id?`/admin/staff/${encodeURIComponent(id)}`:"/admin/staff",{method:id?"PATCH":"POST",body:JSON.stringify(body)});
+            if(USE_MOCK_AUTH) {
+              await apiRequest(id?`/admin/staff/${encodeURIComponent(id)}`:"/admin/staff",{method:id?"PATCH":"POST",body:JSON.stringify(body)});
+            } else {
+              const liveBody={
+                full_name:body.name,
+                specialty:body.specialty,
+                bio:"",
+                email:body.email,
+                phone:body.phone,
+                photo_url:body.photo||null,
+                is_active:true
+              };
+              await apiRequest(id?`/trainers/${encodeURIComponent(id)}`:"/trainers",{method:id?"PUT":"POST",body:JSON.stringify(liveBody)});
+            }
             closeAdminDialog();
             await loadAdminDashboard();
           } catch(error) {
@@ -1023,7 +1075,9 @@
         const person=(sharedState.adminStaff||[]).find(item=>item.id===trainerId);
         if(!person||!window.confirm(`Delete trainer ${person.name}? Trainers with assigned classes must be reassigned first.`)) return;
         try {
-          await apiRequest(`/admin/staff/${encodeURIComponent(trainerId)}`,{method:"DELETE"});
+          await apiRequest(USE_MOCK_AUTH
+            ?`/admin/staff/${encodeURIComponent(trainerId)}`
+            :`/trainers/${encodeURIComponent(trainerId)}`,{method:"DELETE"});
           await loadAdminDashboard();
         } catch(error) {
           if(error.status===401) { logout(error.message); return; }
@@ -1035,17 +1089,6 @@
         document.body.classList.remove("admin-report-print-active");
         if(adminDialogTrigger?.isConnected) adminDialogTrigger.focus();
         adminDialogTrigger=null;
-      }
-      function openAdminReportPrintPreview(trigger) {
-        if(!state.authenticated||state.role!=="admin") return;
-        const rangeLabels={"7d":"Last 7 Days","30d":"Last 30 Days","90d":"Last 90 Days"};
-        const categories=$("#adminAttendanceCategories").innerHTML;
-        const chart=$("#adminReportChart").innerHTML;
-        const legend=$("#adminRenewalLegend").innerHTML;
-        adminDialogTrigger=trigger||null;
-        document.body.classList.add("admin-report-print-active");
-        $("#adminDialogRoot").innerHTML=`<div class="admin-dialog-backdrop admin-report-print-backdrop" data-admin-dialog-close><section class="admin-dialog admin-report-print-dialog" id="adminReportPrintDialog" role="dialog" aria-modal="true" aria-labelledby="adminReportPrintTitle"><div class="admin-report-print-heading"><div><p class="eyebrow">GYMCARE ADMIN / PERFORMANCE &amp; ATTENDANCE</p><h2 id="adminReportPrintTitle">Reports Summary</h2><p>${escapeHtml(rangeLabels[selectedAdminRange]||rangeLabels["30d"])} · Prepared ${escapeHtml(formatDate(today,{month:"short",day:"numeric",year:"numeric"}))}</p></div><button class="btn btn-quiet" type="button" data-admin-dialog-close aria-label="Close print summary">×</button></div><div class="admin-report-print-kpis">${$("#adminReportKpis").innerHTML}</div><div class="admin-report-print-charts"><section><h3>Attendance by Class Category</h3>${categories}</section><section><h3>Monthly Renewal Trend</h3>${chart}${legend}</section></div><div class="admin-dialog-actions admin-report-print-actions"><button class="btn btn-outline" type="button" data-admin-dialog-close>Close</button><button class="btn admin-report-print-button" type="button" data-admin-action="report-print-confirm">Print summary</button></div></section></div>`;
-        $("#adminReportPrintDialog").querySelector('[data-admin-dialog-close]').focus();
       }
       function renderAdminPlans() {
         const plans=sharedState.adminPlans||[];
@@ -1105,7 +1148,28 @@
         const button=form.querySelector('button[type="submit"]');
         button.disabled=true;
         try {
-          await apiRequest("/admin/payments",{method:"POST",body:JSON.stringify(body)});
+          if(USE_MOCK_AUTH) {
+            await apiRequest("/admin/payments",{method:"POST",body:JSON.stringify(body)});
+          } else {
+            const plan=adminPlanByName(body.plan);
+            if(!plan) throw new Error("Choose a membership plan available on the server.");
+            if(Math.round((body.amount-Number(plan.price))*100)!==0) {
+              throw new Error(`The backend charges the selected plan price (${adminCurrency(plan.price)}).`);
+            }
+            const paidAt=body.status==="Paid"
+              ?new Date(`${body.date}T12:00:00`).toISOString()
+              :undefined;
+            await apiRequest("/payments",{
+              method:"POST",
+              body:JSON.stringify({
+                user_id:Number(body.memberId),
+                plan_id:Number(plan.id),
+                payment_method:backendPaymentMethod(body.method),
+                status:body.status.toLowerCase(),
+                ...(paidAt?{paid_at:paidAt}:{})
+              })
+            });
+          }
           closeAdminDialog();
           await loadAdminDashboard();
           $("#adminMessage").textContent="Payment record saved.";
@@ -1169,10 +1233,7 @@
         renderAdminPlans();
         renderAdminPayments();
         renderAdminProfile();
-        if(sharedState.adminReport) {
-          renderAdminTrend("#adminTrendChart",sharedState.adminReport);
-          renderAdminReports(sharedState.adminReport);
-        }
+        if(sharedState.adminReport) renderAdminTrend("#adminTrendChart",sharedState.adminReport);
       }
       function showAdminSection(section) {
         if(!state.authenticated||state.role!=="admin") return;
@@ -1203,27 +1264,39 @@
         $("#adminBreadcrumb").textContent=breadcrumbs[section];
         const titles={staff:"Trainers",subscriptions:"Memberships",payments:"Payments",profile:"Profile",settings:"Settings"};
         $("#adminSectionTitle").textContent=titles[section]||section[0].toUpperCase()+section.slice(1);
+        if(section==="reports") void loadAdminReports();
       }
       async function loadAdminTrend(range=selectedAdminRange) {
         selectedAdminRange=range;
         $("#adminChartRange").value=range;
-        $("#adminReportRange").value=range;
+        const rows=sharedState.adminDashboard?.revenue_by_month;
+        if(!Array.isArray(rows)) {
+          $("#adminTrendChart").textContent="Revenue trend data is unavailable.";
+          return;
+        }
+        const report={
+          labels:rows.map(item=>String(item.month||"")),
+          revenue:rows.map(item=>Number(item.revenue||0)),
+          bookings:rows.map(item=>Number(item.bookings||0))
+        };
+        sharedState.adminReport=report;
+        renderAdminTrend("#adminTrendChart",report);
+      }
+      async function loadAdminReports(period=selectedReportPeriod) {
+        selectedReportPeriod=["today","1m","3m"].includes(period)?period:"1m";
+        currentAdminReportModel=null;
+        $("#adminReportRange").value=selectedReportPeriod;
+        $("#adminReportKpis").innerHTML='<p class="admin-report-loading">Loading report data…</p>';
+        ["adminRevenueChart","adminRevenueByPlan","adminMembershipOverview","adminAttendanceChart","adminRenewalChart","adminReportInsights","adminReportTableWrap"].forEach(id=>{const node=$("#"+id);if(node)node.innerHTML='<p class="admin-report-loading">Loading…</p>';});
         try {
-          const report=await apiRequest(`/admin/reports?range=${encodeURIComponent(range)}`);
+          const report={};
           if(!state.authenticated||state.role!=="admin") return;
-          if(!report||!Array.isArray(report.labels)||!Array.isArray(report.revenue)||!Array.isArray(report.bookings)) {
-            throw new Error("The GymCare API returned invalid report data.");
-          }
-          sharedState.adminReport=report;
-          renderAdminTrend("#adminTrendChart",report);
-          renderAdminReports(report);
+          currentAdminReportModel=renderAdminReportPage({document,period:selectedReportPeriod,members:sharedState.adminMembers||[],payments:sharedState.adminPayments||[],report:report||{},isDemo:USE_MOCK_AUTH,adminCurrency,formatNumber,formatDate,escapeHtml});
+          if(!USE_MOCK_AUTH) $("#adminReportSourceNotice").textContent="Revenue and membership summaries use loaded API data. Attendance analytics are not provided by the current backend.";
         } catch(error) {
-          if(error.status===401) { logout(error.message); return; }
-          $("#adminTrendChart").textContent=error.message;
-          $("#adminReportChart").textContent=error.message;
-          $("#adminReportKpis").textContent=error.message;
-          $("#adminAttendanceCategories").textContent=error.message;
-          $("#adminRenewalLegend").textContent="";
+          if(error.status===401){logout(error.message);return;}
+          currentAdminReportModel=renderAdminReportPage({document,period:selectedReportPeriod,members:sharedState.adminMembers||[],payments:sharedState.adminPayments||[],report:{},isDemo:USE_MOCK_AUTH,adminCurrency,formatNumber,formatDate,escapeHtml});
+          $("#adminReportSourceNotice").textContent=`Payment and membership totals use loaded API records. Attendance and renewal details could not be loaded: ${error.message}`;
         }
       }
       function syncAdminMemberStateFromStorage() {
@@ -1339,19 +1412,31 @@
         if(!state.authenticated||state.role!=="admin") return false;
         $("#adminMessage").textContent="Loading dashboard…";
         try {
-          const [dashboard,classes,plans,members,staff,payments]=await Promise.all([
-            apiRequest("/admin/dashboard"),apiRequest("/admin/classes"),apiRequest("/admin/plans"),
-            apiRequest("/admin/members"),apiRequest("/admin/staff"),apiRequest("/admin/payments")
-          ]);
+          const [dashboard,classes,plans,users,subscriptions,staff,payments]=await Promise.all(USE_MOCK_AUTH
+            ?[
+              apiRequest("/admin/dashboard"),apiRequest("/admin/classes"),apiRequest("/admin/plans"),
+              apiRequest("/admin/members"),Promise.resolve([]),apiRequest("/admin/staff"),apiRequest("/admin/payments")
+            ]
+            :[
+              apiRequest("/admin/dashboard"),
+              loadAllAdminPages("/classes?upcoming=false&page_size=100","classes"),
+              apiRequest("/memberships/plans/all"),
+              loadAllAdminPages("/members?role=member&page_size=100","members"),
+              loadAllAdminPages("/memberships/subscriptions?page_size=100","subscriptions"),
+              apiRequest("/trainers/all"),
+              loadAllAdminPages("/payments?page_size=100","payments")
+            ]);
           if(!state.authenticated||state.role!=="admin") return false;
           sharedState.adminDashboard=dashboard;
           sharedState.adminClasses=normalizeAdminClasses(classes);
           sharedState.adminPlans=normalizeAdminPlans(plans);
-          sharedState.adminMembers=normalizeAdminMembers(members);
+          sharedState.adminMembers=USE_MOCK_AUTH
+            ?normalizeAdminMembers(users)
+            :normalizeLiveAdminMembers(users,subscriptions);
           const currentMember=sharedState.adminMembers.find(member=>member.id==="current-member"||member.email===state.member.email);
           if(currentMember) Object.assign(currentMember,{name:state.member.name,email:state.member.email,status:state.membershipStatus,expires:state.expiry});
           sharedState.adminStaff=normalizeAdminStaff(staff);
-          sharedState.adminPayments=normalizeAdminPayments(payments);
+          sharedState.adminPayments=normalizeAdminPayments(payments,sharedState.adminMembers,sharedState.adminPlans);
           if(!sharedState.adminProfile) sharedState.adminProfile={
             name:currentUser.name||"GymCare Admin",email:currentUser.email||"",phone:"+855 12 000 000",photo:""
           };
@@ -1411,6 +1496,16 @@
           }
         }
       }
+      function adminScheduleTimestamp(dateValue,timeValue) {
+        const match=String(timeValue||"").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+        if(!match) throw new Error("Enter the class time as h:mm AM/PM.");
+        const [year,month,day]=String(dateValue).split("-").map(Number);
+        let hour=Number(match[1])%12;
+        if(match[3].toUpperCase()==="PM") hour+=12;
+        const date=new Date(year,month-1,day,hour,Number(match[2]));
+        if(Number.isNaN(date.getTime())) throw new Error("Enter a valid class date and time.");
+        return date.toISOString();
+      }
       function openAdminClassDialog(classId="") {
         if(!state.authenticated||state.role!=="admin") return;
         const existing=(sharedState.adminClasses||[]).find(cls=>cls.id===classId);
@@ -1425,17 +1520,34 @@
           return options;
         }).join("");
         const root=$("#adminDialogRoot");
-        root.innerHTML=`<div class="admin-dialog-backdrop" data-admin-dialog-close><section class="admin-dialog admin-wide-dialog" role="dialog" aria-modal="true" aria-labelledby="adminClassDialogTitle"><h2 id="adminClassDialogTitle">${existing?"Edit class":"Add class"}</h2><p>Set the schedule details and trainer assignment.</p><form id="adminClassForm" class="admin-dialog-form"><input type="hidden" name="id" value="${escapeHtml(existing?.id||"")}"><label class="admin-dialog-field full"><span>Class name</span><input name="name" required maxlength="70" value="${escapeHtml(existing?.name||"")}"></label><label class="admin-dialog-field"><span>Trainer</span><select name="trainer" required>${trainerOptions}</select></label><label class="admin-dialog-field"><span>Date</span><input name="date" type="date" required value="${escapeHtml(existing?.date||dateKey(today))}"></label><label class="admin-dialog-field"><span>Time</span><input name="time" required maxlength="30" value="${escapeHtml(existing?.time||"")}"></label><label class="admin-dialog-field"><span>Studio</span><input name="studio" required maxlength="40" value="${escapeHtml(existing?.studio||"")}"></label><label class="admin-dialog-field"><span>Maximum capacity</span><input name="capacity" type="number" min="${existing?.enrolled||0}" step="1" required value="${escapeHtml(existing?.capacity||18)}"></label><label class="admin-dialog-field"><span>Enrolled members</span><input name="enrolled" type="number" min="0" step="1" required value="${escapeHtml(existing?.enrolled||0)}"></label><label class="admin-dialog-field full"><span>Description</span><textarea name="description" rows="3" maxlength="240">${escapeHtml(existing?.description||"")}</textarea></label><div id="adminDialogMessage" class="admin-message full" role="status" aria-live="polite"></div><div class="admin-dialog-actions full"><button class="btn btn-outline" type="button" data-admin-dialog-close>Cancel</button><button class="btn btn-primary" type="submit">${existing?"Save changes":"Add class"}</button></div></form></section></div>`;
+        const categories=["strength","hiit","yoga","cycling","mobility"];
+        root.innerHTML=`<div class="admin-dialog-backdrop" data-admin-dialog-close><section class="admin-dialog admin-wide-dialog" role="dialog" aria-modal="true" aria-labelledby="adminClassDialogTitle"><h2 id="adminClassDialogTitle">${existing?"Edit class":"Add class"}</h2><p>Set the schedule details and trainer assignment.</p><form id="adminClassForm" class="admin-dialog-form"><input type="hidden" name="id" value="${escapeHtml(existing?.id||"")}"><label class="admin-dialog-field full"><span>Class name</span><input name="name" required maxlength="70" value="${escapeHtml(existing?.name||"")}"></label><label class="admin-dialog-field"><span>Trainer</span><select name="trainer" required>${trainerOptions}</select></label><label class="admin-dialog-field"><span>Category</span><select name="category" required>${categories.map(category=>`<option value="${category}"${(existing?.type||"strength")===category?" selected":""}>${category[0].toUpperCase()+category.slice(1)}</option>`).join("")}</select></label><label class="admin-dialog-field"><span>Date</span><input name="date" type="date" required value="${escapeHtml(existing?.date||dateKey(today))}"></label><label class="admin-dialog-field"><span>Time</span><input name="time" required maxlength="30" value="${escapeHtml(existing?.time||"")}"></label><label class="admin-dialog-field"><span>Duration (minutes)</span><input name="durationMinutes" type="number" min="1" max="480" step="1" required value="${escapeHtml(existing?.durationMinutes||60)}"></label><label class="admin-dialog-field"><span>Studio</span><input name="studio" required maxlength="40" value="${escapeHtml(existing?.studio||"Main Gym")}"></label><label class="admin-dialog-field"><span>Maximum capacity</span><input name="capacity" type="number" min="${existing?.enrolled||0}" step="1" required value="${escapeHtml(existing?.capacity||18)}"></label><label class="admin-dialog-field"><span>Enrolled members</span><input name="enrolled" type="number" min="0" step="1" ${USE_MOCK_AUTH?"":"disabled"} required value="${escapeHtml(existing?.enrolled||0)}"></label><label class="admin-dialog-field full"><span>Description</span><textarea name="description" rows="3" maxlength="2000">${escapeHtml(existing?.description||"")}</textarea></label><div id="adminDialogMessage" class="admin-message full" role="status" aria-live="polite"></div><div class="admin-dialog-actions full"><button class="btn btn-outline" type="button" data-admin-dialog-close>Cancel</button><button class="btn btn-primary" type="submit">${existing?"Save changes":"Add class"}</button></div></form></section></div>`;
         const form=$("#adminClassForm");
         form.addEventListener("submit",async event=>{
           event.preventDefault();
           if(!state.authenticated||state.role!=="admin") return;
           const fields=new FormData(form), id=String(fields.get("id")||"");
-          const body={name:String(fields.get("name")||"").trim(),trainer:String(fields.get("trainer")||""),date:String(fields.get("date")||""),time:String(fields.get("time")||"").trim(),studio:String(fields.get("studio")||"").trim(),capacity:Number(fields.get("capacity")),enrolled:Number(fields.get("enrolled")),description:String(fields.get("description")||"").trim()};
+          const body={name:String(fields.get("name")||"").trim(),trainer:String(fields.get("trainer")||""),date:String(fields.get("date")||""),time:String(fields.get("time")||"").trim(),studio:String(fields.get("studio")||"").trim(),capacity:Number(fields.get("capacity")),enrolled:Number(fields.get("enrolled")||existing?.enrolled||0),description:String(fields.get("description")||"").trim(),type:String(fields.get("category")||existing?.type||"strength"),durationMinutes:Number(fields.get("durationMinutes")||existing?.durationMinutes||60)};
           const button=form.querySelector('button[type="submit"]');
           button.disabled=true;
           try {
-            await apiRequest(id?`/admin/classes/${encodeURIComponent(id)}`:"/admin/classes",{method:id?"PATCH":"POST",body:JSON.stringify(body)});
+            if(USE_MOCK_AUTH) {
+              await apiRequest(id?`/admin/classes/${encodeURIComponent(id)}`:"/admin/classes",{method:id?"PATCH":"POST",body:JSON.stringify(body)});
+            } else {
+              const trainer=staff.find(person=>person.name===body.trainer||(person.legacyTrainerNames||[]).includes(body.trainer));
+              if(!trainer||!Number.isInteger(Number(trainer.trainerId||trainer.id))) throw new Error("Choose an available trainer.");
+              const liveBody={
+                title:body.name,
+                category:body.type,
+                trainer_id:Number(trainer.trainerId||trainer.id),
+                schedule_time:adminScheduleTimestamp(body.date,body.time),
+                duration_minutes:body.durationMinutes,
+                studio:body.studio,
+                description:body.description,
+                capacity:body.capacity
+              };
+              await apiRequest(id?`/classes/${encodeURIComponent(id)}`:"/classes",{method:id?"PUT":"POST",body:JSON.stringify(liveBody)});
+            }
             closeAdminDialog();
             await loadAdminDashboard();
           } catch(error) {
@@ -1450,7 +1562,9 @@
         const cls=(sharedState.adminClasses||[]).find(item=>item.id===classId);
         if(!cls||!window.confirm(`Delete ${cls.name} from the schedule?`)) return;
         try {
-          await apiRequest(`/admin/classes/${encodeURIComponent(classId)}`,{method:"DELETE"});
+          await apiRequest(USE_MOCK_AUTH
+            ?`/admin/classes/${encodeURIComponent(classId)}`
+            :`/classes/${encodeURIComponent(classId)}`,{method:"DELETE"});
           await loadAdminDashboard();
         } catch(error) {
           if(error.status===401) { logout(error.message); return; }
@@ -1466,6 +1580,9 @@
         function membershipPlanOptions(selectedName="") {
           return (sharedState.adminPlans||[]).filter(plan=>plan.active!==false||plan.name===selectedName).map(plan=>`<option value="${escapeHtml(plan.name)}"${plan.name===selectedName?" selected":""}>${escapeHtml(plan.name)} · ${escapeHtml(plan.billingPeriod)} (${adminCurrency(plan.price)})</option>`).join("");
         }
+        function backendPaymentMethod(method) {
+          return {KHQR:"mobile_wallet",Card:"card",Cash:"cash","Bank transfer":"bank_transfer","Gym Desk":"cash"}[method]||"cash";
+        }
         function openAdminMembershipDialog(memberId="") {
           const existing=memberId?(sharedState.adminMembers||[]).find(member=>member.id===memberId):null;
           if(memberId&&!existing) { $("#adminMessage").textContent="That membership is no longer available."; return; }
@@ -1473,7 +1590,10 @@
           const startDate=existing?.startDate||dateKey(today);
           const selectedPlan=existing?.plan||"1 Month";
           const root=$("#adminDialogRoot");
-          root.innerHTML=`<div class="admin-dialog-backdrop" data-admin-dialog-close><section class="admin-dialog admin-wide-dialog" role="dialog" aria-modal="true" aria-labelledby="adminMembershipDialogTitle"><h2 id="adminMembershipDialogTitle">${existing?"Edit membership":"Add membership"}</h2><p>Membership status and remaining days are calculated from the expiry date.</p><form id="adminMembershipForm" class="admin-dialog-form"><input type="hidden" name="id" value="${escapeHtml(existing?.id||"")}"><label class="admin-dialog-field"><span>Member name</span><input name="name" required maxlength="70" value="${escapeHtml(existing?.name||"")}"></label><label class="admin-dialog-field"><span>Email</span><input name="email" type="email" required value="${escapeHtml(existing?.email||"")}"></label><label class="admin-dialog-field"><span>Phone</span><input name="phone" type="tel" maxlength="30" value="${escapeHtml(existing?.phone||"")}"></label><label class="admin-dialog-field"><span>Membership plan</span><select name="plan" required>${membershipPlanOptions(selectedPlan)}</select></label><label class="admin-dialog-field"><span>Start date</span><input name="startDate" type="date" required value="${escapeHtml(startDate)}"></label><label class="admin-dialog-field"><span>Expiry date (calculated)</span><input name="expires" type="date" required readonly value="${escapeHtml(existing?.expires||membershipExpiryFromStart(startDate,selectedPlan))}"></label><div id="adminDialogMessage" class="admin-message full" role="status" aria-live="polite"></div><div class="admin-dialog-actions full"><button class="btn btn-outline" type="button" data-admin-dialog-close>Cancel</button><button class="btn btn-primary" type="submit">${existing?"Save changes":"Add membership"}</button></div></form></section></div>`;
+          const passwordField=!USE_MOCK_AUTH&&!existing
+            ?'<label class="admin-dialog-field full"><span>Initial password (minimum 8 characters)</span><input name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>'
+            :"";
+          root.innerHTML=`<div class="admin-dialog-backdrop" data-admin-dialog-close><section class="admin-dialog admin-wide-dialog" role="dialog" aria-modal="true" aria-labelledby="adminMembershipDialogTitle"><h2 id="adminMembershipDialogTitle">${existing?"Edit membership":"Add membership"}</h2><p>Membership status and remaining days are calculated from the expiry date.</p><form id="adminMembershipForm" class="admin-dialog-form"><input type="hidden" name="id" value="${escapeHtml(existing?.id||"")}"><label class="admin-dialog-field"><span>Member name</span><input name="name" required maxlength="70" value="${escapeHtml(existing?.name||"")}"></label><label class="admin-dialog-field"><span>Email</span><input name="email" type="email" required value="${escapeHtml(existing?.email||"")}"></label><label class="admin-dialog-field"><span>Phone</span><input name="phone" type="tel" maxlength="30" value="${escapeHtml(existing?.phone||"")}"></label>${passwordField}<label class="admin-dialog-field"><span>Membership plan</span><select name="plan" required>${membershipPlanOptions(selectedPlan)}</select></label><label class="admin-dialog-field"><span>Start date</span><input name="startDate" type="date" required value="${escapeHtml(startDate)}"></label><label class="admin-dialog-field"><span>Expiry date (calculated)</span><input name="expires" type="date" required readonly value="${escapeHtml(existing?.expires||membershipExpiryFromStart(startDate,selectedPlan))}"></label><div id="adminDialogMessage" class="admin-message full" role="status" aria-live="polite"></div><div class="admin-dialog-actions full"><button class="btn btn-outline" type="button" data-admin-dialog-close>Cancel</button><button class="btn btn-primary" type="submit">${existing?"Save changes":"Add membership"}</button></div></form></section></div>`;
           const form=$("#adminMembershipForm");
           const updateExpiry=()=>{
             const fields=new FormData(form);
@@ -1488,12 +1608,53 @@
             const body={
               name:String(fields.get("name")||"").trim(),email:String(fields.get("email")||"").trim(),
               phone:String(fields.get("phone")||"").trim(),plan:String(fields.get("plan")||""),
-              startDate:String(fields.get("startDate")||""),expires:String(fields.get("expires")||"")
+              startDate:String(fields.get("startDate")||""),expires:String(fields.get("expires")||""),
+              password:String(fields.get("password")||"")
             };
             const button=form.querySelector('button[type="submit"]');
             button.disabled=true;
             try {
-              await apiRequest(id?`/admin/members/${encodeURIComponent(id)}`:"/admin/members",{method:id?"PATCH":"POST",body:JSON.stringify(body)});
+              if(USE_MOCK_AUTH) {
+                await apiRequest(id?`/admin/members/${encodeURIComponent(id)}`:"/admin/members",{method:id?"PATCH":"POST",body:JSON.stringify(body)});
+              } else {
+                const plan=adminPlanByName(body.plan);
+                if(!plan||plan.active===false) throw new Error("Choose an active membership plan.");
+                const subscriptionBody={
+                  plan_id:Number(plan.id),
+                  start_date:body.startDate,
+                  end_date:body.expires
+                };
+                if(id) {
+                  await apiRequest(`/members/${encodeURIComponent(id)}`,{
+                    method:"PUT",
+                    body:JSON.stringify({full_name:body.name,email:body.email,phone:body.phone||null})
+                  });
+                  if(existing.subscriptionId) {
+                    await apiRequest(`/memberships/subscriptions/${encodeURIComponent(existing.subscriptionId)}`,{
+                      method:"PUT",body:JSON.stringify(subscriptionBody)
+                    });
+                  } else {
+                    await apiRequest("/memberships/subscriptions",{
+                      method:"POST",body:JSON.stringify({...subscriptionBody,user_id:Number(id)})
+                    });
+                  }
+                } else {
+                  const created=await apiRequest("/members",{
+                    method:"POST",
+                    body:JSON.stringify({
+                      full_name:body.name,email:body.email,password:body.password,
+                      phone:body.phone||null,role:"member",status:"active"
+                    })
+                  });
+                  try {
+                    await apiRequest("/memberships/subscriptions",{
+                      method:"POST",body:JSON.stringify({...subscriptionBody,user_id:created.id})
+                    });
+                  } catch(error) {
+                    throw new Error(`Member account ${created.id} was created, but membership setup failed: ${error.message}`);
+                  }
+                }
+              }
               closeAdminDialog();
               await loadAdminDashboard();
             } catch(error) {
@@ -1555,7 +1716,21 @@
             const button=form.querySelector('button[type="submit"]');
             button.disabled=true;
             try {
-              await apiRequest(`/admin/members/${encodeURIComponent(member.id)}/renew`,{method:"POST",body:JSON.stringify(body)});
+              if(USE_MOCK_AUTH) {
+                await apiRequest(`/admin/members/${encodeURIComponent(member.id)}/renew`,{method:"POST",body:JSON.stringify(body)});
+              } else {
+                const livePlan=adminPlanByName(plan.name);
+                if(!livePlan) throw new Error("The selected plan is no longer available.");
+                await apiRequest("/payments",{
+                  method:"POST",
+                  body:JSON.stringify({
+                    user_id:Number(member.id),
+                    plan_id:Number(livePlan.id),
+                    payment_method:backendPaymentMethod(body.method),
+                    status:"paid"
+                  })
+                });
+              }
               closeAdminDialog();
               await loadAdminDashboard();
             } catch(error) {
@@ -1567,9 +1742,17 @@
         }
         async function deleteAdminMembership(memberId) {
           const member=(sharedState.adminMembers||[]).find(item=>item.id===memberId);
-          if(!member||!window.confirm(`Delete the membership for ${member.name}? Payment records will be kept.`)) return;
+          if(!member||!window.confirm(`Cancel the active membership for ${member.name}? Payment records will be kept.`)) return;
           try {
-            await apiRequest(`/admin/members/${encodeURIComponent(memberId)}`,{method:"DELETE"});
+            if(USE_MOCK_AUTH) {
+              await apiRequest(`/admin/members/${encodeURIComponent(memberId)}`,{method:"DELETE"});
+            } else {
+              const subscriptionIds=member.subscriptionIds||[];
+              if(!subscriptionIds.length) throw new Error("This member has no active membership to cancel.");
+              for(const subscriptionId of subscriptionIds) {
+                await apiRequest(`/memberships/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`,{method:"POST"});
+              }
+            }
             await loadAdminDashboard();
           } catch(error) {
             if(error.status===401) { logout(error.message); return; }
@@ -1606,7 +1789,24 @@
         const button=form.querySelector('button[type="submit"]');
         button.disabled=true;
         try {
-          await apiRequest(id?`/admin/plans/${encodeURIComponent(id)}`:"/admin/plans",{method:id?"PATCH":"POST",body:JSON.stringify(body)});
+          if(USE_MOCK_AUTH) {
+            await apiRequest(id?`/admin/plans/${encodeURIComponent(id)}`:"/admin/plans",{method:id?"PATCH":"POST",body:JSON.stringify(body)});
+          } else {
+            const durationDays={"Daily":1,"1 Month":30,"3 Months":90,"1 Year":365}[body.billingPeriod];
+            if(!durationDays) throw new Error("Choose a supported membership duration.");
+            const existing=(sharedState.adminPlans||[]).find(plan=>String(plan.id)===id);
+            const liveBody={
+              name:body.name,
+              description:body.description,
+              duration_days:durationDays,
+              price:body.price,
+              features:existing?.features||[],
+              is_active:existing?.active!==false
+            };
+            await apiRequest(id?`/memberships/plans/${encodeURIComponent(id)}`:"/memberships/plans",{
+              method:id?"PUT":"POST",body:JSON.stringify(liveBody)
+            });
+          }
           closeAdminDialog();
           await loadAdminDashboard();
         } catch(error) {
@@ -1621,7 +1821,12 @@
         const id=button.dataset.planId, active=button.dataset.planActive==="true";
         button.disabled=true;
         try {
-          await apiRequest(`/admin/plans/${encodeURIComponent(id)}`,{method:"PATCH",body:JSON.stringify({active})});
+          await apiRequest(USE_MOCK_AUTH
+            ?`/admin/plans/${encodeURIComponent(id)}`
+            :`/memberships/plans/${encodeURIComponent(id)}`,{
+              method:USE_MOCK_AUTH?"PATCH":"PUT",
+              body:JSON.stringify(USE_MOCK_AUTH?{active}:{is_active:active})
+            });
           await loadAdminDashboard();
         } catch(error) {
           if(error.status===401) { logout(error.message); return; }
@@ -1635,6 +1840,7 @@
         if(state.role==="user") {
           state.member.name=result.user.name||state.member.name;
           state.member.email=result.user.email||email;
+          if(result.user.id) state.member.memberId=`GP-2025-${String(result.user.id).padStart(4,"0")}`;
         }
         persist(); renderAll(); showRoleView(state.role); navigateToRole(state.role);
       }
@@ -1665,6 +1871,7 @@
         const name = state.member.name || "GymCare Member";
         const firstName=name.trim().split(/\s+/)[0]||"";
         $("#sidebarName").textContent = name; $("#passMemberName").textContent = name;
+        $("#memberId").textContent = `MEMBER ID · ${memberIdCode()}`;
         $("#sidebarRole").textContent = "GymCare User";
         $("#profileHeading").textContent = name;
         $("#welcomeTitle").textContent = /^gymcare(?:\s|$)/i.test(name.trim())
@@ -1804,6 +2011,9 @@
         return Number.isNaN(date.getTime())?value:formatDate(date,{month:"short",day:"numeric",year:"numeric"});
       }
       function userTrainerProfiles() {
+        if(!USE_MOCK_AUTH) {
+          return (sharedState.adminStaff||[]).filter(person=>person.active!==false);
+        }
         if(state.adminWorkspace&&!sharedState.adminStaff) {
           try {
             restoreAdminWorkspace(state.adminWorkspace);
@@ -1812,6 +2022,16 @@
           }
         }
         return getAdminStaff().filter(person=>person.active!==false);
+      }
+      async function loadPublicTrainerProfiles() {
+        if(USE_MOCK_AUTH) return;
+        if(!state.authenticated) return;
+        try {
+          const trainers=await requestJson("/trainers",{},authToken);
+          sharedState.adminStaff=normalizeAdminStaff(trainers);
+        } catch(error) {
+          console.error("GymCare could not load trainer profiles.",error);
+        }
       }
       function trainerForUpcomingClass(coach,trainers) {
         const name=String(coach||"").trim().toLowerCase();
@@ -1940,6 +2160,9 @@
         $(target).innerHTML=output||`<article class="card empty-state class-empty-state">No classes match these filters.</article>`;
       }
       function renderUserTrainerProfiles() {
+        loadPublicTrainerProfiles().then(()=>renderUserTrainerProfilesList());
+      }
+      function renderUserTrainerProfilesList() {
         const trainers=userTrainerProfiles();
         getAdminClasses();
         $("#userTrainerProfiles").innerHTML=trainers.length?trainers.map(person=>{
@@ -2036,7 +2259,8 @@
       function renderAll() {
         updateMemberIdentity(); updateMembership(); renderPlans(); renderCalendar(); renderClassCards("#classList"); renderBookings(); renderUpcomingClasses(); renderNotifications(); renderPayments(); renderSettings();
         $("#classesAttended").textContent=state.attendance||12;
-        $("#pass-qr").innerHTML=qrMarkup(49);
+        $("#pass-qr").innerHTML=passQrCanvas(49);
+        renderMemberQr($("#pass-qr canvas"),49).catch(error=>console.error("GymCare could not render the member QR.",error));
       }
       function changeLanguage(language) {
         try {
@@ -2121,7 +2345,11 @@
       function openQr() {
         const status=effectiveMembershipStatus();
         const statusClass=status==="active"?"pill-success":status==="expired"||status==="suspended"?"pill-danger":"pill-warning";
-        openModal("Digital member pass",`<div class="eyebrow qr-eyebrow">GYMCARE DIGITAL PASS</div><h2 class="qr-title">Scan to check in</h2><div class="qr-large">${qrMarkup(121)}</div><div class="qr-name">${escapeHtml(state.member.name)}</div><p class="qr-sub">Member ID · GP-2025-0842</p><div class="qr-active"><span class="pill ${statusClass}">● ${escapeHtml(membershipStatusLabel(status))} · ${daysRemaining()} days remaining</span></div>`);
+        openModal("Digital member pass",`<div class="eyebrow qr-eyebrow">GYMCARE DIGITAL PASS</div><h2 class="qr-title">Scan to check in</h2><div class="qr-large"><canvas id="memberQrCanvas" width="172" height="172" aria-label="GymCare member QR code"></canvas></div><div class="qr-name">${escapeHtml(state.member.name)}</div><p class="qr-sub">Member ID · ${escapeHtml(memberIdCode())}</p><div class="qr-active"><span class="pill ${statusClass}">● ${escapeHtml(membershipStatusLabel(status))} · ${daysRemaining()} days remaining</span></div>`);
+        renderMemberQr($("#memberQrCanvas"),172).catch(error=>{
+          console.error("GymCare could not render the member QR.",error);
+          toast("Could not generate QR pass.");
+        });
       }
       function bindEvents() {
         $("#authForm").addEventListener("submit",event=>{
@@ -2186,9 +2414,24 @@
         });
         $("#adminReportRange").addEventListener("change",event=>{
           if(!state.authenticated||state.role!=="admin") return;
-          loadAdminTrend(event.target.value);
+          loadAdminReports(event.target.value);
+        });
+        $("#adminReportsRefresh").addEventListener("click",()=>{
+          if(!state.authenticated||state.role!=="admin") return;
+          const button=$("#adminReportsRefresh");
+          button.disabled=true;
+          button.setAttribute("aria-busy","true");
+          void loadAdminDashboard().finally(()=>{button.disabled=false;button.setAttribute("aria-busy","false");});
         });
         document.addEventListener("click",event=>{
+          const reportExport=event.target.closest("[data-report-export]");
+          if(reportExport){
+            if(!state.authenticated||state.role!=="admin")return;
+            if(reportExport.dataset.reportExport==="excel") {
+              if(currentAdminReportModel) exportAdminReportExcel(currentAdminReportModel,adminCurrency);
+            } else window.print();
+            return;
+          }
           const pageButton=event.target.closest("[data-page]");
           if(pageButton){if(!state.authenticated||state.role!=="user")return;const page=pageButton.dataset.page;showPage(page);if(pageButton.dataset.classView==="browse")switchClassTab("browse");return;}
           const action=event.target.closest("[data-action]");
@@ -2203,8 +2446,7 @@
           if(adminAction){
             if(!state.authenticated||state.role!=="admin")return;
             if(adminAction.dataset.adminAction==="refresh")refreshAdminWorkspace(adminAction);
-            if(adminAction.dataset.adminAction==="report-print-preview")openAdminReportPrintPreview(adminAction);
-            if(adminAction.dataset.adminAction==="report-print-confirm")window.print();
+            if(adminAction.dataset.adminAction==="report-print")window.print();
             if(adminAction.dataset.adminAction==="class-add")openAdminClassDialog();
             if(adminAction.dataset.adminAction==="class-edit")openAdminClassDialog(adminAction.dataset.classId);
             if(adminAction.dataset.adminAction==="class-view")openAdminClassDetails(adminAction.dataset.classId,adminAction);
@@ -2344,7 +2586,7 @@
         $("#resetDemo").addEventListener("click",()=>{openModal(t("Reset demo data"),`<h2>${t("Reset demo data?")}</h2><p>${t("This restores the sample member, notifications, bookings and payment history on this device. You will be signed out.")}</p><div class="modal-actions"><button class="btn btn-outline" data-close-modal>${t("Keep my data")}</button><button class="btn btn-danger" id="confirmReset">${t("Reset demo data")}</button></div>`);$("#confirmReset").addEventListener("click",()=>{try{localStorage.removeItem(STORAGE_KEY);}catch(error){console.error("GymCare could not clear saved member data.",error);}state=defaultState();state.settings.language=getLanguage();currentUser=null;authToken="";$("#modalRoot").innerHTML="";showAuth();renderAll();toast("Demo data reset.");});});
       }
       bindEvents();
-      $("#pass-qr").innerHTML=qrMarkup(49);
+      $("#pass-qr").innerHTML=passQrCanvas(49);
       showAuth();
       renderAll();
       initializeTranslations(document);

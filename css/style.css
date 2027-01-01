@@ -216,7 +216,8 @@
     .pass-meta { display: flex; gap: 28px; margin-top: 18px; }
     .pass-meta span { display: block; color: #96b5bc; font-size: 10px; margin-bottom: 5px; }
     .pass-meta strong { font-size: 12px; }
-    .pass-qr { position: relative; width: 68px; height: 68px; padding: 7px; background: white; border-radius: 10px; cursor: pointer; display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+    .pass-qr { position: relative; width: 68px; height: 68px; padding: 7px; background: white; border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .pass-qr canvas { width: 100%; height: 100%; display: block; }
     .pass-qr i { display: block; background: #0f3d4c; border-radius: 1px; }
     .pass-qr i:nth-child(3n), .pass-qr i:nth-child(7n+2), .pass-qr i:nth-child(11n) { background: white; }
     .pass-bottom { font-size: 9px; color: #c1d9dd; text-align: center; margin-top: 4px; }
@@ -399,7 +400,8 @@
     .modal-close { position: absolute; top: 15px; right: 15px; width: 31px; height: 31px; border: 0; background: var(--soft-bg); border-radius: 9px; display: grid; place-items: center; color: var(--muted); }
     .modal h2 { margin: 0; font-size: 19px; letter-spacing: -.04em; }
     .modal p { color: var(--muted); font-size: 11px; line-height: 1.7; }
-    .qr-large { width: 172px; height: 172px; margin: 19px auto; padding: 14px; display: grid; grid-template-columns: repeat(11,1fr); gap: 3px; background: white; border: 1px solid var(--border); border-radius: 12px; }
+    .qr-large { width: 172px; height: 172px; margin: 19px auto; padding: 10px; display: flex; align-items: center; justify-content: center; background: white; border: 1px solid var(--border); border-radius: 12px; }
+    .qr-large canvas { width: 100%; height: 100%; display: block; }
     .qr-large i { background: var(--brand-dark); border-radius: 1px; }
     .qr-large i:nth-child(4n), .qr-large i:nth-child(9n+1), .qr-large i:nth-child(7n+2) { background: white; }
     .qr-name { text-align: center; font-weight: 850; }

@@ -4,19 +4,21 @@ export async function signIn(email, password, request) {
     body: JSON.stringify({ email, password })
   });
   const user = data.user || data;
-  const role = String(user.role || "").toLowerCase();
+  const backendRole = String(user.role || "").toLowerCase();
+  const role = backendRole === "member" ? "user" : backendRole;
   if (!["user", "admin"].includes(role)) {
     throw new Error("Your account has an unsupported role.");
   }
 
-  const token = data.accessToken || data.token;
+  const token = data.access_token || data.accessToken || data.token;
   if (typeof token !== "string" || !token.trim()) {
     throw new Error("The GymCare API did not return an access token.");
   }
 
   return {
     user: {
-      name: user.displayName || user.name || email.split("@")[0],
+      id: user.id,
+      name: user.displayName || user.full_name || user.name || email.split("@")[0],
       email: user.email || email,
       role
     },
@@ -28,21 +30,22 @@ export async function signIn(email, password, request) {
 export async function registerUser(name, email, password, request) {
   const data = await request("/auth/register", {
     method: "POST",
-    body: JSON.stringify({ name, email, password, role: "user" })
+    body: JSON.stringify({ full_name: name, email, password })
   });
   const user = data.user || data;
-  if (String(user.role || "").toLowerCase() !== "user") {
+  if (!["member", "user"].includes(String(user.role || "").toLowerCase())) {
     throw new Error("Public registration can only create User accounts.");
   }
 
-  const token = data.accessToken || data.token;
+  const token = data.access_token || data.accessToken || data.token;
   if (typeof token !== "string" || !token.trim()) {
     throw new Error("The GymCare API did not return an access token.");
   }
 
   return {
     user: {
-      name: user.displayName || user.name || name,
+      id: user.id,
+      name: user.displayName || user.full_name || user.name || name,
       email: user.email || email,
       role: "user"
     },

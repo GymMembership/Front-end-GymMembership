@@ -49,24 +49,28 @@ require an API endpoint to actually update credentials.
 
 ## Run locally
 
-Requires Python 3. From the project root, run:
+Run the frontend and the sibling FastAPI backend in separate terminals:
 
-```text
+```powershell
+cd Front-end-GymMembership
 npm run dev
 ```
 
-Then open `http://localhost:4173/pages/login.html`.
+```powershell
+cd Backend_GymMembership
+docker compose up --build db backend
+```
 
-The frontend configuration is centralized in `js/config/appConfig.js`. Keep `USE_MOCK_AUTH` enabled while using demo data; set it to `false` only after the Express API is available and its endpoints have been tested. `API_BASE_URL` is also configured there. Do not put passwords, tokens, or other secrets in frontend configuration.
+Open `http://localhost:4173/pages/login.html`. The backend listens on port
+`8000`, runs migrations and seed data on startup, and allows the frontend
+origins configured in its `.env`.
 
-The frontend currently uses its in-browser demo data by default. Demo sign-in
-accepts any non-empty password. Use `admin@gymcare.test` for the Admin
-dashboard or `user@gymcare.test` for the User dashboard. Public registration
-creates User accounts only; admin accounts are never available through signup.
-Registered demo users are stored in this browser.
-With demo mode disabled, public signup calls `/auth/register`; the API must
-create a `user` account and return its access token. The backend is not included
-in this frontend project.
+The frontend configuration is centralized in `js/config/appConfig.js`.
+`USE_MOCK_AUTH` is `false` for live API mode; set it to `true` to use local
+demo data instead. `API_BASE_URL` points to `http://localhost:8000/api/v1`.
+Do not put passwords, tokens, or other secrets in frontend configuration.
+Use the admin email and password configured in the backend `.env`; public
+registration creates member accounts only.
 
 The shared English/Khmer language service lives in
 `js/services/i18nService.js`. The header language selector (also available in
@@ -74,7 +78,9 @@ settings) updates the current view immediately and saves the choice in
 `localStorage`. Interface labels and known system messages are translated;
 member, trainer, class, plan, and other record content is kept as entered.
 
-The existing optional API client defaults to `http://localhost:3000/api`. No backend
-is included in this repository, so live API behavior cannot be verified here.
+The shared API client sends the current bearer token on authenticated requests.
+Admin classes, plans, members, subscriptions, trainers, and payments use the
+corresponding FastAPI routes. Detailed attendance analytics are not provided by
+the backend; the Admin reports page labels those panels as unavailable.
 Set `USE_MOCK_AUTH` to `false` in `js/config/appConfig.js` only when the existing API server
 is available and implements the corresponding `/admin/*` endpoints.

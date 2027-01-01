@@ -1,7 +1,10 @@
+const appUrl = new URL("../", import.meta.url);
+const appBase = appUrl.pathname.replace(/\/$/, "");
+
 export const rolePaths = Object.freeze({
-  login: "/pages/login.html",
-  user: "/pages/member.html",
-  admin: "/pages/admin.html",
+  login: `${appBase}/pages/login.html`,
+  user: `${appBase}/pages/member.html`,
+  admin: `${appBase}/pages/admin.html`,
 });
 
 export function navigateToRole(role, replace = false) {

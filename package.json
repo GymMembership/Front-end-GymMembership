@@ -3,6 +3,13 @@
   "private": true,
   "scripts": {
     "dev": "python -m http.server 4173",
-    "start": "python -m http.server 4173"
+    "start": "python -m http.server 4173",
+    "build:qr": "esbuild node_modules/qrcode/lib/browser.js --bundle --format=iife --global-name=QRCodeLib --outfile=js/vendor/qrcode.min.js --minify"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.2"
   }
 }

@@ -307,6 +307,40 @@
   }
 }
 
+@media (max-width: 1024px) {
+  #adminView.admin-reports-layout .admin-report-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #adminView.admin-reports-layout .admin-report-grid { grid-template-columns:minmax(0,1fr); }
+}
+
+@media (max-width: 768px) {
+  #adminView.admin-reports-layout .admin-report-toolbar { align-items:stretch; }
+  #adminView.admin-reports-layout .admin-report-period { flex:1 1 100%; justify-content:space-between; }
+  #adminView.admin-reports-layout .admin-report-print-button { flex:1 1 auto; }
+  #adminView.admin-reports-layout .admin-report-kpis { grid-template-columns:minmax(0,1fr); }
+  #adminView.admin-reports-layout .admin-report-panel-heading { align-items:flex-start; }
+  #adminView.admin-reports-layout .admin-report-table { min-width:600px; }
+}
+
+@media print {
+  @page { margin: 12mm; }
+  .no-print,
+  #adminView .admin-sidebar,
+  #adminView .admin-topbar,
+  #adminView .admin-report-toolbar { display:none !important; }
+  body[data-view="admin"] #adminView { display:block !important; margin:0 !important; padding:0 !important; }
+  body[data-view="admin"] #adminView .admin-shell,
+  body[data-view="admin"] #adminView .admin-main,
+  body[data-view="admin"] #adminView .admin-content { display:block !important; width:100% !important; margin:0 !important; padding:0 !important; }
+  body[data-view="admin"] #adminView .admin-section:not(#adminReportsSection) { display:none !important; }
+  body[data-view="admin"] #adminReportsSection { display:block !important; }
+  body[data-view="admin"] #adminReportsSection .admin-report-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  body[data-view="admin"] #adminReportsSection .admin-report-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  body[data-view="admin"] #adminReportsSection .admin-report-summary,
+  body[data-view="admin"] #adminReportsSection .admin-panel,
+  body[data-view="admin"] #adminReportsSection .admin-report-kpi { break-inside:avoid; box-shadow:none !important; }
+  body[data-view="admin"] #adminReportsSection .admin-report-table tr.is-collapsed { display:table-row !important; }
+}
+
 @media (min-width: 768px) and (max-width: 1024px) {
   .home-lower { grid-template-columns: minmax(0, 1fr); }
 }

@@ -796,3 +796,120 @@
 .user-trainer-card h3 { margin: 2px 0 5px; font-size: 15px; }
 .user-trainer-card p { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
 .user-trainer-card small { color: var(--muted); font-size: 11px; line-height: 1.5; }
+
+/* Admin reports */
+#adminView.admin-reports-layout .admin-report-kpi-top,
+#adminView.admin-reports-layout .admin-report-panel-heading,
+#adminView.admin-reports-layout .admin-report-summary-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+#adminView.admin-reports-layout .admin-report-kpi-top { align-items:flex-start; }
+#adminView.admin-reports-layout .scope-badge { display:inline-flex; flex:0 0 auto; align-items:center; padding:3px 7px; border:1px solid #d8eeeb; border-radius:999px; background:#edf8f6; color:#087b74; font-size:8px; font-weight:700; line-height:1.2; white-space:nowrap; }
+#adminView.admin-reports-layout .admin-report-kpi { align-content:start; gap:7px; }
+#adminView.admin-reports-layout .admin-report-kpi-label { white-space:normal; }
+#adminView.admin-reports-layout .admin-report-panel-heading { align-items:flex-start; }
+#adminView.admin-reports-layout .admin-report-panel-heading > div { min-width:0; }
+#adminView.admin-reports-layout .admin-report-panel-heading h2 { font-size:12px; }
+#adminView.admin-reports-layout .admin-attendance-track { background:#E2E8F0; }
+#adminView.admin-reports-layout .admin-attendance-fill { background:#0D9488; }
+#adminView.admin-reports-layout .admin-renewal-chart { height:205px; }
+#adminView.admin-reports-layout .admin-renewal-gridline { stroke:#cbd5e1; stroke-dasharray:4 4; }
+#adminView.admin-reports-layout .admin-renewal-bar.is-lapsed,
+#adminView.admin-reports-layout .admin-renewal-legend i.is-lapsed { fill:#F87171; background:#F87171; }
+#adminView.admin-reports-layout .admin-renewal-bar.is-renewed { background:#0F3D3E; }
+#adminView.admin-reports-layout .admin-renewal-legend i.is-renewed { background:#0F3D3E; }
+#adminView.admin-reports-layout .admin-renewal-value,
+#adminView.admin-reports-layout .admin-renewal-axis-label { fill:#475569; font-family:var(--font); font-size:9px; font-variant-numeric:tabular-nums; }
+#adminView.admin-reports-layout .admin-renewal-value { font-size:8px; }
+#adminView.admin-reports-layout .admin-renewal-chart { display:grid; grid-template-columns:34px minmax(0,1fr); gap:5px; }
+#adminView.admin-reports-layout .admin-renewal-axis { display:flex; flex-direction:column-reverse; justify-content:space-between; padding:0 0 24px; color:#475569; font-size:8px; font-variant-numeric:tabular-nums; text-align:right; }
+#adminView.admin-reports-layout .admin-renewal-plot { position:relative; min-width:0; height:100%; padding-bottom:24px; }
+#adminView.admin-reports-layout .admin-renewal-gridline { position:absolute; right:0; left:0; height:0; border-top:1px dashed #cbd5e1; }
+#adminView.admin-reports-layout .admin-renewal-gridline span { display:none; }
+#adminView.admin-reports-layout .admin-renewal-groups { position:absolute; inset:0 0 24px; display:flex; justify-content:space-around; }
+#adminView.admin-reports-layout .admin-renewal-month-group { display:flex; width:15%; min-width:30px; flex-direction:column; align-items:center; justify-content:flex-end; }
+#adminView.admin-reports-layout .admin-renewal-bars { display:flex; width:100%; height:calc(100% - 20px); align-items:flex-end; justify-content:center; gap:5px; }
+#adminView.admin-reports-layout .admin-renewal-column { display:flex; width:22px; height:100%; flex-direction:column-reverse; align-items:center; justify-content:flex-start; }
+#adminView.admin-reports-layout .admin-renewal-column .admin-renewal-value { height:12px; line-height:12px; }
+#adminView.admin-reports-layout .admin-renewal-bar { display:block; width:16px; min-height:2px; border-radius:3px 3px 0 0; }
+#adminView.admin-reports-layout .admin-renewal-month-group > .admin-renewal-month { height:20px; font-size:9px; line-height:20px; }
+#adminView.admin-reports-layout .admin-report-summary { margin-top:14px; padding:20px; border:1px solid #E2E8F0; border-radius:12px; background:#FFFFFF; box-shadow:none; }
+#adminView.admin-reports-layout .admin-report-summary-heading { margin-bottom:12px; }
+#adminView.admin-reports-layout .admin-report-summary-heading h2 { margin:0; color:var(--ink); font-size:13px; }
+#adminView.admin-reports-layout .admin-report-summary-heading .btn { min-height:30px; padding:0 10px; font-size:9px; }
+#adminView.admin-reports-layout .admin-report-summary-heading .btn-sm { min-height:26px; padding:0 9px; font-size:9px; }
+#adminView.admin-reports-layout .admin-report-table-wrap { width:100%; overflow-x:auto; }
+#adminView.admin-reports-layout .admin-report-table { width:100%; min-width:620px; border-collapse:collapse; text-align:left; }
+#adminView.admin-reports-layout .admin-report-table th { padding:10px 9px; border-bottom:1px solid var(--border); color:var(--muted); font-size:9px; font-weight:700; }
+#adminView.admin-reports-layout .admin-report-table td { padding:11px 9px; border-bottom:1px solid var(--border); color:var(--ink); font-size:10px; }
+#adminView.admin-reports-layout .admin-report-table tr:last-child td { border-bottom:0; }
+#adminView.admin-reports-layout .admin-report-table tr.is-collapsed { display:none; }
+#adminView.admin-reports-layout .admin-report-status { display:inline-flex; padding:4px 8px; border-radius:999px; background:#e9f7ef; color:#228351; font-size:8px; font-weight:700; white-space:nowrap; }
+#adminView.admin-reports-layout .admin-report-status.is-pending { background:#fff5df; color:#a87400; }
+#adminView.admin-reports-layout .admin-report-heading { margin:0 0 15px; }
+#adminView.admin-reports-layout .admin-report-heading .eyebrow { margin:0 0 4px; color:var(--mint-text); font-size:9px; font-weight:800; letter-spacing:.08em; }
+#adminView.admin-reports-layout .admin-report-heading h2 { margin:0; color:var(--ink); font-size:22px; }
+#adminView.admin-reports-layout .admin-report-heading p { margin:5px 0 0; color:var(--muted); font-size:10px; }
+#adminView.admin-reports-layout .admin-report-heading .admin-report-source-notice { max-width:700px; color:var(--muted); font-size:8px; }
+#adminView.admin-reports-layout .admin-report-export-actions { display:flex; flex-wrap:wrap; gap:7px; margin-left:auto; }
+#adminView.admin-reports-layout .admin-report-export-actions .btn-sm { min-height:30px; padding:0 10px; font-size:9px; }
+#adminView.admin-reports-layout .admin-report-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#adminView.admin-reports-layout .admin-report-kpi { align-content:start; min-height:116px; padding:17px; }
+#adminView.admin-reports-layout .admin-report-kpi-top { align-items:center; justify-content:flex-start; gap:8px; }
+#adminView.admin-reports-layout .admin-report-kpi-icon { display:grid; width:28px; height:28px; flex:0 0 auto; place-items:center; border-radius:9px; background:#e8f6f5; color:#0D9488; }
+#adminView.admin-reports-layout .admin-report-kpi-label { color:var(--muted); font-size:10px; font-weight:700; }
+#adminView.admin-reports-layout .admin-report-kpi-value { font-size:clamp(20px,2vw,27px); }
+#adminView.admin-reports-layout .admin-report-kpi-detail { overflow:visible; color:var(--muted); font-size:9px; white-space:normal; }
+#adminView.admin-reports-layout .admin-report-analytics-card { min-height:280px; }
+#adminView.admin-reports-layout .admin-report-panel-heading { margin-bottom:15px; }
+#adminView.admin-reports-layout .admin-report-panel-heading h2 { font-size:14px; }
+#adminView.admin-reports-layout .admin-report-panel-heading p { font-size:10px; }
+#adminView.admin-reports-layout .admin-report-subheading { margin:13px 0 7px; color:var(--ink); font-size:10px; }
+#adminView.admin-reports-layout .admin-revenue-chart { min-height:180px; color:var(--muted); font-size:9px; }
+#adminView.admin-reports-layout .admin-revenue-chart svg { display:block; width:100%; height:165px; overflow:visible; }
+#adminView.admin-reports-layout .admin-revenue-chart svg text { fill:var(--muted); font-family:var(--font); font-size:9px; }
+#adminView.admin-reports-layout .admin-report-chart-axis { stroke:var(--border); stroke-width:1; }
+#adminView.admin-reports-layout .admin-revenue-line { fill:none; stroke:#0D9488; stroke-linecap:round; stroke-linejoin:round; stroke-width:3; }
+#adminView.admin-reports-layout .admin-revenue-chart circle { fill:#0D9488; stroke:#fff; stroke-width:2; }
+#adminView.admin-reports-layout .admin-revenue-chart > strong { display:block; color:var(--ink); font-size:10px; }
+#adminView.admin-reports-layout .admin-revenue-plans { display:grid; gap:6px; }
+#adminView.admin-reports-layout .admin-revenue-plan-row { display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid var(--border); color:var(--ink); font-size:9px; }
+#adminView.admin-reports-layout .admin-revenue-plan-row:last-child { border:0; }
+#adminView.admin-reports-layout .admin-membership-overview { display:flex; min-height:200px; align-items:center; justify-content:center; gap:28px; }
+#adminView.admin-reports-layout .admin-membership-donut { position:relative; display:grid; width:150px; height:150px; flex:0 0 auto; place-items:center; border-radius:50%; background:conic-gradient(#0D9488 0 var(--active),#f5b942 var(--active) calc(var(--active) + var(--expiring)),#f87171 calc(var(--active) + var(--expiring)) 100%); }
+#adminView.admin-reports-layout .admin-membership-donut::before { position:absolute; width:108px; height:108px; border-radius:50%; background:var(--surface); content:""; }
+#adminView.admin-reports-layout .admin-membership-donut > span { z-index:1; display:grid; color:var(--ink); font-size:23px; font-weight:800; text-align:center; }
+#adminView.admin-reports-layout .admin-membership-donut small { color:var(--muted); font-size:9px; font-weight:600; }
+#adminView.admin-reports-layout .admin-membership-legend { display:grid; gap:12px; margin:0; padding:0; list-style:none; }
+#adminView.admin-reports-layout .admin-membership-legend li { display:grid; grid-template-columns:9px auto auto; align-items:center; gap:7px; color:var(--muted); font-size:9px; }
+#adminView.admin-reports-layout .admin-membership-legend i,.admin-report-legend i { width:8px; height:8px; border-radius:50%; background:#0D9488; }
+#adminView.admin-reports-layout .admin-membership-legend i.is-expiring { background:#f5b942; }
+#adminView.admin-reports-layout .admin-membership-legend i.is-expired { background:#f87171; }
+#adminView.admin-reports-layout .admin-membership-legend i.is-new { background:#0F3D3E; }
+#adminView.admin-reports-layout .admin-membership-legend strong { color:var(--ink); }
+#adminView.admin-reports-layout .admin-attendance-chart { display:grid; gap:12px; }
+#adminView.admin-reports-layout .admin-attendance-track { height:8px; background:#E2E8F0; }
+#adminView.admin-reports-layout .admin-attendance-fill { background:#0D9488; }
+#adminView.admin-reports-layout .admin-renewal-chart { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-content:start; gap:14px; height:auto; min-height:200px; }
+#adminView.admin-reports-layout .admin-renewal-month-group { display:grid; justify-items:center; gap:6px; min-width:0; text-align:center; }
+#adminView.admin-reports-layout .admin-renewal-trend-bars { display:flex; height:130px; align-items:flex-end; gap:8px; }
+#adminView.admin-reports-layout .admin-renewal-trend-bars span { display:block; width:20px; min-height:3px; border-radius:4px 4px 0 0; background:#0F3D3E; }
+#adminView.admin-reports-layout .admin-renewal-trend-bars .is-lapsed,.admin-report-legend .is-lapsed { background:#F87171; }
+#adminView.admin-reports-layout .admin-renewal-month-group small { color:var(--muted); font-size:8px; }
+#adminView.admin-reports-layout .admin-report-legend { display:flex; grid-column:1/-1; gap:15px; color:var(--muted); font-size:9px; }
+#adminView.admin-reports-layout .admin-report-legend span { display:flex; align-items:center; gap:5px; }
+#adminView.admin-reports-layout .admin-report-insights { margin:14px 0; padding:18px 20px; }
+#adminView.admin-reports-layout .admin-report-insights-list { display:grid; gap:8px; }
+#adminView.admin-reports-layout .admin-report-insight { display:flex; align-items:flex-start; gap:8px; margin:0; color:var(--ink); font-size:10px; line-height:1.5; }
+#adminView.admin-reports-layout .admin-report-insight .icon { flex:0 0 auto; margin-top:1px; color:#0D9488; }
+#adminView.admin-reports-layout .admin-report-empty,#adminView.admin-reports-layout .admin-report-loading,#adminView.admin-reports-layout .admin-report-error { margin:12px 0; color:var(--muted); font-size:10px; line-height:1.5; }
+#adminView.admin-reports-layout .admin-report-error { color:#b42318; }
+#adminView.admin-reports-layout .admin-report-summary { margin-top:0; }
+#adminView.admin-reports-layout .admin-report-table { min-width:650px; }
+@media (max-width: 1024px) {
+  #adminView.admin-reports-layout .admin-report-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 768px) {
+  #adminView.admin-reports-layout .admin-report-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #adminView.admin-reports-layout .admin-report-export-actions { width:100%; margin-left:0; }
+  #adminView.admin-reports-layout .admin-report-export-actions .btn { flex:1 1 auto; }
+  #adminView.admin-reports-layout .admin-membership-overview { flex-direction:column; gap:16px; }
+}
